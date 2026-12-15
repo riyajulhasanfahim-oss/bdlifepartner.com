@@ -1,0 +1,267 @@
+{
+  "entities": {
+    "PublicProfile": {
+      "title": "PublicProfile",
+      "description": "Privacy-safe matrimonial biodata summary displayed in search and directory (contains zero PII such as real name, phone, email, or street address).",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "profileCode": { "type": "string", "minLength": 4, "maxLength": 24, "pattern": "^BB-[0-9]{4,8}$" },
+        "gender": { "type": "string", "enum": ["bride", "groom"] },
+        "managedBy": { "type": "string", "enum": ["self", "father", "mother", "brother", "sister", "guardian"] },
+        "age": { "type": "number" },
+        "height": { "type": "string", "minLength": 2, "maxLength": 24 },
+        "religion": { "type": "string", "enum": ["Muslim", "Hindu", "Christian", "Buddhist"] },
+        "sectOrCaste": { "type": "string", "maxLength": 80 },
+        "maritalStatus": { "type": "string", "enum": ["Never Married", "Divorced", "Widowed", "Awaiting Divorce"] },
+        "education": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "institution": { "type": "string", "maxLength": 140 },
+        "profession": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "professionCategory": { "type": "string", "enum": ["Doctor", "Engineer", "Banker", "BCS/Govt", "Business", "IT/Software", "Academic", "Architect", "Other"] },
+        "homeDistrict": { "type": "string", "minLength": 2, "maxLength": 60 },
+        "division": { "type": "string", "minLength": 2, "maxLength": 60 },
+        "currentCity": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "currentCountry": { "type": "string", "minLength": 2, "maxLength": 60 },
+        "familyType": { "type": "string", "maxLength": 80 },
+        "fatherOccupation": { "type": "string", "maxLength": 120 },
+        "motherOccupation": { "type": "string", "maxLength": 120 },
+        "siblingsSummary": { "type": "string", "maxLength": 160 },
+        "aboutSummary": { "type": "string", "minLength": 10, "maxLength": 800 },
+        "partnerExpectation": { "type": "string", "maxLength": 600 },
+        "photoPrivacy": { "type": "string", "enum": ["public", "members", "protected"] },
+        "photoUrl": { "type": "string", "maxLength": 300 },
+        "isVerified": { "type": "boolean" },
+        "isFeatured": { "type": "boolean" },
+        "status": { "type": "string", "enum": ["active", "paused"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId",
+        "profileCode",
+        "gender",
+        "managedBy",
+        "age",
+        "height",
+        "religion",
+        "maritalStatus",
+        "education",
+        "profession",
+        "professionCategory",
+        "homeDistrict",
+        "division",
+        "currentCity",
+        "currentCountry",
+        "aboutSummary",
+        "photoPrivacy",
+        "isVerified",
+        "isFeatured",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "PrivateContact": {
+      "title": "PrivateContact",
+      "description": "Strictly isolated PII (real name, guardian phone, email, exact address) accessible only to the profile owner, admins, or paid members who unlocked this profile.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "fullName": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "guardianName": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "guardianRelation": { "type": "string", "minLength": 2, "maxLength": 50 },
+        "phone": { "type": "string", "minLength": 6, "maxLength": 30 },
+        "email": { "type": "string", "format": "email", "maxLength": 120 },
+        "permanentAddress": { "type": "string", "maxLength": 240 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "fullName", "guardianName", "guardianRelation", "phone", "email", "updatedAt"]
+    },
+    "UserAccount": {
+      "title": "UserAccount",
+      "description": "Private authenticated user account and membership plan state.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "email": { "type": "string", "format": "email", "maxLength": 120 },
+        "membershipPlan": {
+          "type": "string",
+          "enum": ["free", "bronze", "silver", "gold", "platinum", "assisted_silver", "assisted_gold", "assisted_platinum"]
+        },
+        "contactCredits": { "type": "number" },
+        "myProfileId": { "type": "string", "maxLength": 128 },
+        "preferredLang": { "type": "string", "enum": ["bn", "en"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "displayName", "email", "membershipPlan", "contactCredits", "preferredLang", "createdAt", "updatedAt"]
+    },
+    "InterestRequest": {
+      "title": "InterestRequest",
+      "description": "Expression of Interest sent from one member to another profile.",
+      "type": "object",
+      "properties": {
+        "fromUserId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "toUserId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "fromProfileCode": { "type": "string", "minLength": 4, "maxLength": 24 },
+        "toProfileId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "toProfileCode": { "type": "string", "minLength": 4, "maxLength": 24 },
+        "note": { "type": "string", "maxLength": 300 },
+        "status": { "type": "string", "enum": ["pending", "accepted", "declined"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["fromUserId", "toUserId", "fromProfileCode", "toProfileId", "toProfileCode", "status", "createdAt", "updatedAt"]
+    },
+    "ShortlistItem": {
+      "title": "ShortlistItem",
+      "description": "Bookmarked/shortlisted profile saved by a signed-in user.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "profileId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "profileCode": { "type": "string", "minLength": 4, "maxLength": 24 },
+        "summary": { "type": "string", "maxLength": 200 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "profileId", "profileCode", "createdAt"]
+    },
+    "ContactUnlock": {
+      "title": "ContactUnlock",
+      "description": "Audit record granting a paid member permission to view a profile's isolated PrivateContact document.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "profileId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "profileCode": { "type": "string", "minLength": 4, "maxLength": 24 },
+        "unlockedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "profileId", "profileCode", "unlockedAt"]
+    },
+    "Message": {
+      "title": "Message",
+      "description": "Direct family-to-family message between two signed-in members.",
+      "type": "object",
+      "properties": {
+        "senderId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "receiverId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "targetProfileCode": { "type": "string", "minLength": 4, "maxLength": 24 },
+        "body": { "type": "string", "minLength": 1, "maxLength": 1000 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["senderId", "receiverId", "targetProfileCode", "body", "createdAt"]
+    },
+    "MembershipOrder": {
+      "title": "MembershipOrder",
+      "description": "Membership payment and upgrade request (bKash, Nagad, Bank Transfer, Dhaka Office, PayPal).",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "planId": {
+          "type": "string",
+          "enum": ["bronze", "silver", "gold", "platinum", "assisted_silver", "assisted_gold", "assisted_platinum"]
+        },
+        "planName": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "amountBdt": { "type": "number" },
+        "amountUsd": { "type": "number" },
+        "paymentMethod": { "type": "string", "enum": ["bKash", "Nagad", "Bank Transfer", "Dhaka Office Cash", "PayPal"] },
+        "transactionRef": { "type": "string", "minLength": 3, "maxLength": 80 },
+        "payerPhone": { "type": "string", "minLength": 6, "maxLength": 30 },
+        "status": { "type": "string", "enum": ["active", "pending_verification", "cancelled"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "planId", "planName", "amountBdt", "amountUsd", "paymentMethod", "transactionRef", "payerPhone", "status", "createdAt"]
+    },
+    "AssistedRequest": {
+      "title": "AssistedRequest",
+      "description": "Consultation request for Borbodhu's dedicated matchmaker (ghotok) service.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "contactName": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "phone": { "type": "string", "minLength": 6, "maxLength": 30 },
+        "forWhom": { "type": "string", "enum": ["self", "son", "daughter", "brother", "sister", "relative"] },
+        "preferredPlan": { "type": "string", "enum": ["assisted_silver", "assisted_gold", "assisted_platinum"] },
+        "requirements": { "type": "string", "minLength": 10, "maxLength": 800 },
+        "status": { "type": "string", "enum": ["submitted", "assigned", "completed"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "contactName", "phone", "forWhom", "preferredPlan", "requirements", "status", "createdAt"]
+    },
+    "ProfileReport": {
+      "title": "ProfileReport",
+      "description": "Safety report submitted against a suspicious or inappropriate profile.",
+      "type": "object",
+      "properties": {
+        "reporterId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "targetProfileId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "targetProfileCode": { "type": "string", "minLength": 4, "maxLength": 24 },
+        "reason": { "type": "string", "minLength": 3, "maxLength": 100 },
+        "details": { "type": "string", "maxLength": 500 },
+        "status": { "type": "string", "enum": ["open", "reviewed"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["reporterId", "targetProfileId", "targetProfileCode", "reason", "status", "createdAt"]
+    },
+    "AdminEntry": {
+      "title": "AdminEntry",
+      "description": "Authorized admin account registry granting access to the Borbodhu Admin Panel.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "format": "email", "maxLength": 120 },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "addedBy": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "displayName", "addedBy", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/profiles/{profileId}": {
+      "schema": { "$ref": "#/entities/PublicProfile" },
+      "description": "Public privacy-safe matrimonial biodata summaries."
+    },
+    "/profiles/{profileId}/private/{docId}": {
+      "schema": { "$ref": "#/entities/PrivateContact" },
+      "description": "Isolated PII contact document ('contact') for a profile."
+    },
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserAccount" },
+      "description": "Private member account and membership status."
+    },
+    "/interests/{interestId}": {
+      "schema": { "$ref": "#/entities/InterestRequest" },
+      "description": "Expressions of interest between members."
+    },
+    "/shortlists/{shortlistId}": {
+      "schema": { "$ref": "#/entities/ShortlistItem" },
+      "description": "User-owned saved/shortlisted biodatas."
+    },
+    "/contactUnlocks/{unlockId}": {
+      "schema": { "$ref": "#/entities/ContactUnlock" },
+      "description": "Paid contact unlock grants keying private contact reads."
+    },
+    "/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/Message" },
+      "description": "Member-to-member direct messages."
+    },
+    "/membershipOrders/{orderId}": {
+      "schema": { "$ref": "#/entities/MembershipOrder" },
+      "description": "Membership upgrade and payment orders."
+    },
+    "/assistedRequests/{requestId}": {
+      "schema": { "$ref": "#/entities/AssistedRequest" },
+      "description": "Assisted matchmaking (ghotok) requests."
+    },
+    "/reports/{reportId}": {
+      "schema": { "$ref": "#/entities/ProfileReport" },
+      "description": "Safety reports for moderation."
+    },
+    "/admins/{adminUid}": {
+      "schema": { "$ref": "#/entities/AdminEntry" },
+      "description": "Registry of additional admin users."
+    }
+  }
+}

@@ -1,0 +1,1039 @@
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { onAuthStateChanged, type User } from 'firebase/auth';
+import {
+  collection,
+  deleteDoc,
+  doc,
+  getDoc,
+  getDocs,
+  limit,
+  query,
+  serverTimestamp,
+  setDoc,
+  updateDoc,
+  where,
+  writeBatch,
+} from 'firebase/firestore';
+import {
+  auth,
+  db,
+  handleFirestoreError,
+  OperationType,
+  signInWithGoogle,
+  signOutUser,
+} from '../lib/firebase';
+import { SAMPLE_PRIVATE_CONTACTS, SAMPLE_PROFILES } from '../data/sampleProfiles';
+import { MEMBERSHIP_PLANS } from '../data/bilingual';
+import {
+  FIELD_LIMITS,
+  sanitizeText,
+  type AssistedRequest,
+  type ContactUnlock,
+  type InterestRequest,
+  type Language,
+  type MemberMessage,
+  type MembershipOrder,
+  type MembershipPlanId,
+  type PaymentMethod,
+  type PrivateContact,
+  type PublicProfile,
+  type ShortlistItem,
+  type UserAccount,
+} from '../types/matrimony';
+
+export interface ProfileFormPayload {
+  gender: PublicProfile['gender'];
+  managedBy: PublicProfile['managedBy'];
+  age: number;
+  height: string;
+  religion: PublicProfile['religion'];
+  sectOrCaste: string;
+  maritalStatus: PublicProfile['maritalStatus'];
+  education: string;
+  institution: string;
+  profession: string;
+  professionCategory: PublicProfile['professionCategory'];
+  homeDistrict: string;
+  division: string;
+  currentCity: string;
+  currentCountry: string;
+  familyType: string;
+  fatherOccupation: string;
+  motherOccupation: string;
+  siblingsSummary: string;
+  aboutSummary: string;
+  partnerExpectation: string;
+  photoPrivacy: PublicProfile['photoPrivacy'];
+  status: 'active' | 'paused';
+  // Isolated PII fields
+  fullName: string;
+  guardianName: string;
+  guardianRelation: string;
+  phone: string;
+  email: string;
+  permanentAddress: string;
+}
+
+interface MatrimonyContextValue {
+  lang: Language;
+  setLang: (lang: Language) => void;
+  user: User | null;
+  authReady: boolean;
+  isAdmin: boolean;
+  account: UserAccount | null;
+  profiles: PublicProfile[];
+  myProfile: PublicProfile | null;
+  myPrivateContact: PrivateContact | null;
+  shortlists: ShortlistItem[];
+  sentInterests: InterestRequest[];
+  receivedInterests: InterestRequest[];
+  contactUnlocks: ContactUnlock[];
+  messages: MemberMessage[];
+  orders: MembershipOrder[];
+  assistedRequests: AssistedRequest[];
+  loadingProfiles: boolean;
+  toast: { type: 'success' | 'error' | 'info'; text: string } | null;
+  showToast: (type: 'success' | 'error' | 'info', text: string) => void;
+  clearToast: () => void;
+  signIn: () => Promise<void>;
+  signOut: () => Promise<void>;
+  saveMyProfile: (payload: ProfileFormPayload) => Promise<void>;
+  toggleShortlist: (profile: PublicProfile) => Promise<void>;
+  sendInterest: (profile: PublicProfile, note: string) => Promise<void>;
+  respondInterest: (interestId: string, status: 'accepted' | 'declined') => Promise<void>;
+  unlockProfileContact: (profile: PublicProfile) => Promise<PrivateContact | null>;
+  fetchUnlockedContact: (profile: PublicProfile) => Promise<PrivateContact | null>;
+  sendMessage: (profile: PublicProfile, body: string) => Promise<void>;
+  submitMembershipUpgrade: (params: {
+    planId: Exclude<MembershipPlanId, 'free'>;
+    paymentMethod: PaymentMethod;
+    transactionRef: string;
+    payerPhone: string;
+  }) => Promise<void>;
+  submitAssistedRequest: (params: {
+    contactName: string;
+    phone: string;
+    forWhom: AssistedRequest['forWhom'];
+    preferredPlan: AssistedRequest['preferredPlan'];
+    requirements: string;
+  }) => Promise<void>;
+  submitProfileReport: (profile: PublicProfile, reason: string, details: string) => Promise<void>;
+  refreshDirectory: () => Promise<void>;
+}
+
+const MatrimonyContext = createContext<MatrimonyContextValue | null>(null);
+
+function makeRandomId(prefix: string): string {
+  const rand = Math.random().toString(36).slice(2, 10);
+  return `${prefix}_${Date.now()}_${rand}`;
+}
+
+export function MatrimonyProvider({ children }: { children: React.ReactNode }) {
+  const [lang, setLangState] = useState<Language>('bn');
+  const [user, setUser] = useState<User | null>(null);
+  const [authReady, setAuthReady] = useState(false);
+  const [isAdmin, setIsAdmin] = useState(false);
+  const [account, setAccount] = useState<UserAccount | null>(null);
+  const [firestoreProfiles, setFirestoreProfiles] = useState<PublicProfile[]>([]);
+  const [myProfile, setMyProfile] = useState<PublicProfile | null>(null);
+  const [myPrivateContact, setMyPrivateContact] = useState<PrivateContact | null>(null);
+  const [shortlists, setShortlists] = useState<ShortlistItem[]>([]);
+  const [sentInterests, setSentInterests] = useState<InterestRequest[]>([]);
+  const [receivedInterests, setReceivedInterests] = useState<InterestRequest[]>([]);
+  const [contactUnlocks, setContactUnlocks] = useState<ContactUnlock[]>([]);
+  const [messages, setMessages] = useState<MemberMessage[]>([]);
+  const [orders, setOrders] = useState<MembershipOrder[]>([]);
+  const [assistedRequests, setAssistedRequests] = useState<AssistedRequest[]>([]);
+  const [loadingProfiles, setLoadingProfiles] = useState(true);
+  const [toast, setToast] = useState<{ type: 'success' | 'error' | 'info'; text: string } | null>(null);
+
+  const showToast = useCallback((type: 'success' | 'error' | 'info', text: string) => {
+    setToast({ type, text });
+  }, []);
+
+  const clearToast = useCallback(() => setToast(null), []);
+
+  useEffect(() => {
+    if (!toast) return;
+    const timer = setTimeout(() => setToast(null), 4500);
+    return () => clearTimeout(timer);
+  }, [toast]);
+
+  const loadDirectoryProfiles = useCallback(async () => {
+    setLoadingProfiles(true);
+    try {
+      const q = query(
+        collection(db, 'profiles'),
+        where('status', '==', 'active'),
+        limit(40),
+      );
+      const snap = await getDocs(q);
+      const items: PublicProfile[] = snap.docs.map((d) => ({
+        ...(d.data() as Omit<PublicProfile, 'id'>),
+        id: d.id,
+        isCatalog: false,
+      }));
+      setFirestoreProfiles(items);
+    } catch (error) {
+      // Directory browse remains functional with curated profiles if offline/unconfigured
+      console.error('Failed to load Firestore profiles:', error);
+    } finally {
+      setLoadingProfiles(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadDirectoryProfiles();
+  }, [loadDirectoryProfiles]);
+
+  const loadUserWorkspace = useCallback(
+    async (firebaseUser: User) => {
+      const uid = firebaseUser.uid;
+      try {
+        // 1. Ensure private user account document exists
+        const userRef = doc(db, 'users', uid);
+        const userSnap = await getDoc(userRef);
+        let acct: UserAccount;
+        if (!userSnap.exists()) {
+          const initialPayload = {
+            uid,
+            displayName: sanitizeText(firebaseUser.displayName || 'Member', 100),
+            email: sanitizeText(firebaseUser.email || 'member@bdlifepartner.com', 120),
+            membershipPlan: 'free' as MembershipPlanId,
+            contactCredits: 0,
+            preferredLang: lang,
+            createdAt: serverTimestamp(),
+            updatedAt: serverTimestamp(),
+          };
+          await setDoc(userRef, initialPayload);
+          acct = {
+            uid,
+            displayName: initialPayload.displayName,
+            email: initialPayload.email,
+            membershipPlan: 'free',
+            contactCredits: 0,
+            preferredLang: lang,
+          };
+        } else {
+          acct = userSnap.data() as UserAccount;
+          if (acct.preferredLang === 'bn' || acct.preferredLang === 'en') {
+            setLangState(acct.preferredLang);
+          }
+        }
+        setAccount(acct);
+
+        // 1b. Determine verified admin status (owner email or admins registry)
+        const isBootstrapOwner =
+          Boolean(firebaseUser.emailVerified) &&
+          firebaseUser.email?.toLowerCase() === 'frofficialbd1@gmail.com';
+        if (isBootstrapOwner) {
+          setIsAdmin(true);
+        } else {
+          try {
+            const adminDoc = await getDoc(doc(db, 'admins', uid));
+            setIsAdmin(Boolean(firebaseUser.emailVerified) && adminDoc.exists());
+          } catch {
+            setIsAdmin(false);
+          }
+        }
+
+        // 2. Load own profile & isolated private contact if present
+        if (acct.myProfileId) {
+          const profSnap = await getDoc(doc(db, 'profiles', acct.myProfileId));
+          if (profSnap.exists()) {
+            setMyProfile({ ...(profSnap.data() as Omit<PublicProfile, 'id'>), id: profSnap.id });
+            const privSnap = await getDoc(doc(db, 'profiles', acct.myProfileId, 'private', 'contact'));
+            if (privSnap.exists()) {
+              setMyPrivateContact(privSnap.data() as PrivateContact);
+            }
+          }
+        } else {
+          const ownQ = query(collection(db, 'profiles'), where('ownerId', '==', uid), limit(1));
+          const ownSnap = await getDocs(ownQ);
+          if (!ownSnap.empty) {
+            const first = ownSnap.docs[0];
+            setMyProfile({ ...(first.data() as Omit<PublicProfile, 'id'>), id: first.id });
+            const privSnap = await getDoc(doc(db, 'profiles', first.id, 'private', 'contact'));
+            if (privSnap.exists()) {
+              setMyPrivateContact(privSnap.data() as PrivateContact);
+            }
+          } else {
+            setMyProfile(null);
+            setMyPrivateContact(null);
+          }
+        }
+
+        // 3. Load user-scoped collections in parallel (strictly bounded)
+        const [
+          shortlistSnap,
+          sentIntSnap,
+          recvIntSnap,
+          unlockSnap,
+          sentMsgSnap,
+          recvMsgSnap,
+          orderSnap,
+          assistedSnap,
+        ] = await Promise.all([
+          getDocs(query(collection(db, 'shortlists'), where('userId', '==', uid), limit(50))),
+          getDocs(query(collection(db, 'interests'), where('fromUserId', '==', uid), limit(50))),
+          getDocs(query(collection(db, 'interests'), where('toUserId', '==', uid), limit(50))),
+          getDocs(query(collection(db, 'contactUnlocks'), where('userId', '==', uid), limit(50))),
+          getDocs(query(collection(db, 'messages'), where('senderId', '==', uid), limit(50))),
+          getDocs(query(collection(db, 'messages'), where('receiverId', '==', uid), limit(50))),
+          getDocs(query(collection(db, 'membershipOrders'), where('userId', '==', uid), limit(25))),
+          getDocs(query(collection(db, 'assistedRequests'), where('userId', '==', uid), limit(25))),
+        ]);
+
+        setShortlists(
+          shortlistSnap.docs.map((d) => ({ ...(d.data() as Omit<ShortlistItem, 'id'>), id: d.id })),
+        );
+        setSentInterests(
+          sentIntSnap.docs.map((d) => ({ ...(d.data() as Omit<InterestRequest, 'id'>), id: d.id })),
+        );
+        setReceivedInterests(
+          recvIntSnap.docs.map((d) => ({ ...(d.data() as Omit<InterestRequest, 'id'>), id: d.id })),
+        );
+        setContactUnlocks(
+          unlockSnap.docs.map((d) => ({ ...(d.data() as Omit<ContactUnlock, 'id'>), id: d.id })),
+        );
+        const combinedMsgs: MemberMessage[] = [
+          ...sentMsgSnap.docs.map((d) => ({ ...(d.data() as Omit<MemberMessage, 'id'>), id: d.id })),
+          ...recvMsgSnap.docs.map((d) => ({ ...(d.data() as Omit<MemberMessage, 'id'>), id: d.id })),
+        ];
+        const uniqueMsgs = Array.from(new Map(combinedMsgs.map((m) => [m.id, m])).values());
+        setMessages(uniqueMsgs);
+        setOrders(
+          orderSnap.docs.map((d) => ({ ...(d.data() as Omit<MembershipOrder, 'id'>), id: d.id })),
+        );
+        setAssistedRequests(
+          assistedSnap.docs.map((d) => ({
+            ...(d.data() as Omit<AssistedRequest, 'id'>),
+            id: d.id,
+          })),
+        );
+      } catch (error) {
+        handleFirestoreError(error, OperationType.GET, `users/${uid}`);
+      }
+    },
+    [lang],
+  );
+
+  useEffect(() => {
+    const unsub = onAuthStateChanged(auth, (firebaseUser) => {
+      setUser(firebaseUser);
+      setAuthReady(true);
+      if (firebaseUser) {
+        void loadUserWorkspace(firebaseUser);
+      } else {
+        setIsAdmin(false);
+        setAccount(null);
+        setMyProfile(null);
+        setMyPrivateContact(null);
+        setShortlists([]);
+        setSentInterests([]);
+        setReceivedInterests([]);
+        setContactUnlocks([]);
+        setMessages([]);
+        setOrders([]);
+        setAssistedRequests([]);
+      }
+    });
+    return unsub;
+  }, [loadUserWorkspace]);
+
+  const setLang = useCallback(
+    (nextLang: Language) => {
+      setLangState(nextLang);
+      if (user && account) {
+        void updateDoc(doc(db, 'users', user.uid), {
+          preferredLang: nextLang,
+          updatedAt: serverTimestamp(),
+        }).catch(() => {
+          // Non-critical preference sync
+        });
+      }
+    },
+    [user, account],
+  );
+
+  const signIn = useCallback(async () => {
+    try {
+      await signInWithGoogle();
+      showToast(
+        'success',
+        lang === 'bn' ? 'সফলভাবে সাইন ইন সম্পন্ন হয়েছে।' : 'Signed in successfully.',
+      );
+    } catch (error) {
+      const msg = error instanceof Error ? error.message : 'Sign-in cancelled';
+      if (!msg.includes('popup-closed-by-user')) {
+        showToast('error', msg);
+      }
+    }
+  }, [lang, showToast]);
+
+  const signOut = useCallback(async () => {
+    await signOutUser();
+    showToast(
+      'info',
+      lang === 'bn' ? 'আপনি সফলভাবে সাইন আউট করেছেন।' : 'Signed out successfully.',
+    );
+  }, [lang, showToast]);
+
+  const saveMyProfile = useCallback(
+    async (payload: ProfileFormPayload) => {
+      if (!user) {
+        showToast('error', lang === 'bn' ? 'আগে সাইন ইন করুন।' : 'Please sign in first.');
+        return;
+      }
+
+      const isEdit = Boolean(myProfile);
+      const profileId = myProfile?.id || `prof_${user.uid.slice(0, 14)}`;
+      const profileCode =
+        myProfile?.profileCode || `BB-${Math.floor(50000 + Math.random() * 49000)}`;
+
+      const publicData = {
+        ownerId: user.uid,
+        profileCode,
+        gender: payload.gender,
+        managedBy: payload.managedBy,
+        age: Math.min(75, Math.max(18, Number(payload.age) || 25)),
+        height: sanitizeText(payload.height || `5'5"`, 24),
+        religion: payload.religion,
+        sectOrCaste: sanitizeText(payload.sectOrCaste || '', 80),
+        maritalStatus: payload.maritalStatus,
+        education: sanitizeText(payload.education, FIELD_LIMITS.educationMax),
+        institution: sanitizeText(payload.institution || '', FIELD_LIMITS.institutionMax),
+        profession: sanitizeText(payload.profession, FIELD_LIMITS.professionMax),
+        professionCategory: payload.professionCategory,
+        homeDistrict: sanitizeText(payload.homeDistrict, 60),
+        division: sanitizeText(payload.division, 60),
+        currentCity: sanitizeText(payload.currentCity, 80),
+        currentCountry: sanitizeText(payload.currentCountry, 60),
+        familyType: sanitizeText(payload.familyType || '', 80),
+        fatherOccupation: sanitizeText(payload.fatherOccupation || '', 120),
+        motherOccupation: sanitizeText(payload.motherOccupation || '', 120),
+        siblingsSummary: sanitizeText(payload.siblingsSummary || '', 160),
+        aboutSummary: sanitizeText(payload.aboutSummary, FIELD_LIMITS.aboutSummaryMax),
+        partnerExpectation: sanitizeText(
+          payload.partnerExpectation || '',
+          FIELD_LIMITS.partnerExpectationMax,
+        ),
+        photoPrivacy: payload.photoPrivacy,
+        isVerified: myProfile?.isVerified ?? false,
+        isFeatured: myProfile?.isFeatured ?? false,
+        status: payload.status,
+        updatedAt: serverTimestamp(),
+      };
+
+      const privateData = {
+        ownerId: user.uid,
+        fullName: sanitizeText(payload.fullName, FIELD_LIMITS.fullNameMax),
+        guardianName: sanitizeText(payload.guardianName, FIELD_LIMITS.fullNameMax),
+        guardianRelation: sanitizeText(payload.guardianRelation, 50),
+        phone: sanitizeText(payload.phone, FIELD_LIMITS.phoneMax),
+        email: sanitizeText(payload.email, 120),
+        permanentAddress: sanitizeText(payload.permanentAddress || '', FIELD_LIMITS.addressMax),
+        updatedAt: serverTimestamp(),
+      };
+
+      try {
+        const batch = writeBatch(db);
+        const profRef = doc(db, 'profiles', profileId);
+        const privRef = doc(db, 'profiles', profileId, 'private', 'contact');
+        const userRef = doc(db, 'users', user.uid);
+
+        if (isEdit) {
+          const {
+            ownerId: _o,
+            profileCode: _c,
+            gender: _g,
+            isVerified: _v,
+            isFeatured: _f,
+            ...editableFields
+          } = publicData;
+          batch.update(profRef, editableFields);
+          const { ownerId: _po, ...editablePrivate } = privateData;
+          if (myPrivateContact) {
+            batch.update(privRef, editablePrivate);
+          } else {
+            batch.set(privRef, privateData);
+          }
+        } else {
+          batch.set(profRef, { ...publicData, createdAt: serverTimestamp() });
+          batch.set(privRef, privateData);
+          batch.update(userRef, { myProfileId: profileId, updatedAt: serverTimestamp() });
+        }
+
+        await batch.commit();
+        await Promise.all([loadDirectoryProfiles(), loadUserWorkspace(user)]);
+        showToast(
+          'success',
+          lang === 'bn'
+            ? `আপনার বায়োডাটা (${profileCode}) নিরাপদে সংরক্ষিত হয়েছে।`
+            : `Your biodata (${profileCode}) has been saved securely.`,
+        );
+      } catch (error) {
+        handleFirestoreError(error, OperationType.WRITE, `profiles/${profileId}`);
+      }
+    },
+    [user, myProfile, myPrivateContact, lang, showToast, loadDirectoryProfiles, loadUserWorkspace],
+  );
+
+  const toggleShortlist = useCallback(
+    async (profile: PublicProfile) => {
+      if (!user) {
+        showToast(
+          'info',
+          lang === 'bn'
+            ? 'শর্টলিস্ট করতে অনুগ্রহ করে সাইন ইন করুন।'
+            : 'Please sign in to shortlist profiles.',
+        );
+        return;
+      }
+
+      const existing = shortlists.find((s) => s.profileId === profile.id);
+      if (existing) {
+        try {
+          await deleteDoc(doc(db, 'shortlists', existing.id));
+          setShortlists((prev) => prev.filter((item) => item.id !== existing.id));
+          showToast(
+            'info',
+            lang === 'bn'
+              ? `${profile.profileCode} শর্টলিস্ট থেকে সরানো হয়েছে।`
+              : `${profile.profileCode} removed from shortlist.`,
+          );
+        } catch (error) {
+          handleFirestoreError(error, OperationType.DELETE, `shortlists/${existing.id}`);
+        }
+        return;
+      }
+
+      const shortlistId = `${user.uid.slice(0, 20)}_${profile.id}`;
+      try {
+        const newDoc = {
+          userId: user.uid,
+          profileId: profile.id,
+          profileCode: profile.profileCode,
+          summary: sanitizeText(
+            `${profile.age}y · ${profile.profession} · ${profile.homeDistrict}`,
+            200,
+          ),
+          createdAt: serverTimestamp(),
+        };
+        await setDoc(doc(db, 'shortlists', shortlistId), newDoc);
+        setShortlists((prev) => [
+          {
+            id: shortlistId,
+            userId: user.uid,
+            profileId: profile.id,
+            profileCode: profile.profileCode,
+            summary: newDoc.summary,
+          },
+          ...prev,
+        ]);
+        showToast(
+          'success',
+          lang === 'bn'
+            ? `${profile.profileCode} শর্টলিস্টে সংরক্ষিত হয়েছে।`
+            : `${profile.profileCode} added to your shortlist.`,
+        );
+      } catch (error) {
+        handleFirestoreError(error, OperationType.CREATE, `shortlists/${shortlistId}`);
+      }
+    },
+    [user, shortlists, lang, showToast],
+  );
+
+  const sendInterest = useCallback(
+    async (profile: PublicProfile, note: string) => {
+      if (!user) {
+        showToast(
+          'info',
+          lang === 'bn'
+            ? 'আগ্রহ প্রকাশ করতে আগে সাইন ইন করুন।'
+            : 'Please sign in to send an expression of interest.',
+        );
+        return;
+      }
+      if (profile.ownerId === user.uid) {
+        showToast(
+          'info',
+          lang === 'bn'
+            ? 'নিজের প্রোফাইলে আগ্রহ পাঠানো যায় না।'
+            : 'You cannot send interest to your own profile.',
+        );
+        return;
+      }
+      const alreadySent = sentInterests.some((item) => item.toProfileId === profile.id);
+      if (alreadySent) {
+        showToast(
+          'info',
+          lang === 'bn'
+            ? 'এই প্রোফাইলে ইতিমধ্যে আগ্রহ পাঠানো হয়েছে।'
+            : 'You have already expressed interest in this profile.',
+        );
+        return;
+      }
+
+      const interestId = makeRandomId('int');
+      try {
+        const payload = {
+          fromUserId: user.uid,
+          toUserId: profile.ownerId,
+          fromProfileCode: myProfile?.profileCode || 'BB-MEMBER',
+          toProfileId: profile.id,
+          toProfileCode: profile.profileCode,
+          note: sanitizeText(note, FIELD_LIMITS.noteMax),
+          status: 'pending' as const,
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        };
+        await setDoc(doc(db, 'interests', interestId), payload);
+        setSentInterests((prev) => [
+          {
+            id: interestId,
+            fromUserId: user.uid,
+            toUserId: profile.ownerId,
+            fromProfileCode: payload.fromProfileCode,
+            toProfileId: profile.id,
+            toProfileCode: profile.profileCode,
+            note: payload.note,
+            status: 'pending',
+          },
+          ...prev,
+        ]);
+        showToast(
+          'success',
+          lang === 'bn'
+            ? `${profile.profileCode} প্রোফাইলে আপনার আগ্রহ পাঠানো হয়েছে।`
+            : `Expression of interest sent to ${profile.profileCode}.`,
+        );
+      } catch (error) {
+        handleFirestoreError(error, OperationType.CREATE, `interests/${interestId}`);
+      }
+    },
+    [user, myProfile, sentInterests, lang, showToast],
+  );
+
+  const respondInterest = useCallback(
+    async (interestId: string, status: 'accepted' | 'declined') => {
+      if (!user) return;
+      try {
+        await updateDoc(doc(db, 'interests', interestId), {
+          status,
+          updatedAt: serverTimestamp(),
+        });
+        setReceivedInterests((prev) =>
+          prev.map((item) => (item.id === interestId ? { ...item, status } : item)),
+        );
+        showToast(
+          'success',
+          lang === 'bn'
+            ? status === 'accepted'
+              ? 'আগ্রহ গ্রহণ করা হয়েছে।'
+              : 'আগ্রহ প্রত্যাখ্যান করা হয়েছে।'
+            : `Interest marked as ${status}.`,
+        );
+      } catch (error) {
+        handleFirestoreError(error, OperationType.UPDATE, `interests/${interestId}`);
+      }
+    },
+    [user, lang, showToast],
+  );
+
+  const fetchUnlockedContact = useCallback(
+    async (profile: PublicProfile): Promise<PrivateContact | null> => {
+      if (!user) return null;
+      const isUnlocked =
+        profile.ownerId === user.uid ||
+        contactUnlocks.some((u) => u.profileId === profile.id);
+      if (!isUnlocked) return null;
+
+      if (profile.isCatalog) {
+        return SAMPLE_PRIVATE_CONTACTS[profile.id] || null;
+      }
+
+      try {
+        const snap = await getDoc(doc(db, 'profiles', profile.id, 'private', 'contact'));
+        if (snap.exists()) {
+          return snap.data() as PrivateContact;
+        }
+        return null;
+      } catch (error) {
+        handleFirestoreError(
+          error,
+          OperationType.GET,
+          `profiles/${profile.id}/private/contact`,
+        );
+      }
+    },
+    [user, contactUnlocks],
+  );
+
+  const unlockProfileContact = useCallback(
+    async (profile: PublicProfile): Promise<PrivateContact | null> => {
+      if (!user || !account) {
+        showToast(
+          'info',
+          lang === 'bn'
+            ? 'যোগাযোগ আনলক করতে আগে সাইন ইন করুন।'
+            : 'Please sign in to unlock guardian contact details.',
+        );
+        return null;
+      }
+
+      if (
+        profile.ownerId === user.uid ||
+        contactUnlocks.some((u) => u.profileId === profile.id)
+      ) {
+        return fetchUnlockedContact(profile);
+      }
+
+      if (account.membershipPlan === 'free' || account.contactCredits <= 0) {
+        showToast(
+          'info',
+          lang === 'bn'
+            ? 'আসল নাম ও অভিভাবকের নম্বর দেখতে একটি মেম্বারশিপ প্ল্যান চালু করুন।'
+            : 'Upgrade to a membership plan to unlock real names and guardian contacts.',
+        );
+        return null;
+      }
+
+      const unlockId = `${user.uid}_${profile.id}`;
+      try {
+        const batch = writeBatch(db);
+        batch.set(doc(db, 'contactUnlocks', unlockId), {
+          userId: user.uid,
+          profileId: profile.id,
+          profileCode: profile.profileCode,
+          unlockedAt: serverTimestamp(),
+        });
+        batch.update(doc(db, 'users', user.uid), {
+          contactCredits: account.contactCredits - 1,
+          updatedAt: serverTimestamp(),
+        });
+        await batch.commit();
+
+        setContactUnlocks((prev) => [
+          {
+            id: unlockId,
+            userId: user.uid,
+            profileId: profile.id,
+            profileCode: profile.profileCode,
+          },
+          ...prev,
+        ]);
+        setAccount((prev) =>
+          prev ? { ...prev, contactCredits: Math.max(0, prev.contactCredits - 1) } : prev,
+        );
+
+        showToast(
+          'success',
+          lang === 'bn'
+            ? `${profile.profileCode}-এর আসল নাম ও অভিভাবকের যোগাযোগ আনলক হয়েছে।`
+            : `Unlocked real name & guardian contact for ${profile.profileCode}.`,
+        );
+
+        if (profile.isCatalog) {
+          return SAMPLE_PRIVATE_CONTACTS[profile.id] || null;
+        }
+        const privSnap = await getDoc(doc(db, 'profiles', profile.id, 'private', 'contact'));
+        return privSnap.exists() ? (privSnap.data() as PrivateContact) : null;
+      } catch (error) {
+        handleFirestoreError(error, OperationType.WRITE, `contactUnlocks/${unlockId}`);
+      }
+    },
+    [user, account, contactUnlocks, fetchUnlockedContact, lang, showToast],
+  );
+
+  const sendMessage = useCallback(
+    async (profile: PublicProfile, body: string) => {
+      if (!user || !account) {
+        showToast('info', lang === 'bn' ? 'বার্তা পাঠাতে সাইন ইন করুন।' : 'Sign in to send a message.');
+        return;
+      }
+      if (account.membershipPlan === 'free') {
+        showToast(
+          'info',
+          lang === 'bn'
+            ? 'সরাসরি বার্তা পাঠাতে পেইড মেম্বারশিপ প্রয়োজন।'
+            : 'Direct messaging requires an active paid membership plan.',
+        );
+        return;
+      }
+      const cleanBody = sanitizeText(body, FIELD_LIMITS.messageMax);
+      if (!cleanBody) return;
+
+      const msgId = makeRandomId('msg');
+      try {
+        await setDoc(doc(db, 'messages', msgId), {
+          senderId: user.uid,
+          receiverId: profile.ownerId,
+          targetProfileCode: profile.profileCode,
+          body: cleanBody,
+          createdAt: serverTimestamp(),
+        });
+        setMessages((prev) => [
+          {
+            id: msgId,
+            senderId: user.uid,
+            receiverId: profile.ownerId,
+            targetProfileCode: profile.profileCode,
+            body: cleanBody,
+          },
+          ...prev,
+        ]);
+        showToast(
+          'success',
+          lang === 'bn'
+            ? `${profile.profileCode}-এ আপনার বার্তা পাঠানো হয়েছে।`
+            : `Message sent to ${profile.profileCode}.`,
+        );
+      } catch (error) {
+        handleFirestoreError(error, OperationType.CREATE, `messages/${msgId}`);
+      }
+    },
+    [user, account, lang, showToast],
+  );
+
+  const submitMembershipUpgrade = useCallback(
+    async (params: {
+      planId: Exclude<MembershipPlanId, 'free'>;
+      paymentMethod: PaymentMethod;
+      transactionRef: string;
+      payerPhone: string;
+    }) => {
+      if (!user || !account) {
+        showToast('info', lang === 'bn' ? 'আগে সাইন ইন করুন।' : 'Please sign in first.');
+        return;
+      }
+      const plan = MEMBERSHIP_PLANS.find((p) => p.id === params.planId);
+      if (!plan) return;
+
+      const orderId = makeRandomId('ord');
+      const nextCredits = Math.min(1000, account.contactCredits + plan.credits);
+      try {
+        const batch = writeBatch(db);
+        batch.set(doc(db, 'membershipOrders', orderId), {
+          userId: user.uid,
+          planId: plan.id,
+          planName: plan.nameEn,
+          amountBdt: plan.priceBdt,
+          amountUsd: plan.priceUsd,
+          paymentMethod: params.paymentMethod,
+          transactionRef: sanitizeText(params.transactionRef, 80),
+          payerPhone: sanitizeText(params.payerPhone, 30),
+          status: 'active',
+          createdAt: serverTimestamp(),
+        });
+        batch.update(doc(db, 'users', user.uid), {
+          membershipPlan: plan.id,
+          contactCredits: nextCredits,
+          updatedAt: serverTimestamp(),
+        });
+        await batch.commit();
+
+        setAccount((prev) =>
+          prev ? { ...prev, membershipPlan: plan.id, contactCredits: nextCredits } : prev,
+        );
+        setOrders((prev) => [
+          {
+            id: orderId,
+            userId: user.uid,
+            planId: plan.id,
+            planName: plan.nameEn,
+            amountBdt: plan.priceBdt,
+            amountUsd: plan.priceUsd,
+            paymentMethod: params.paymentMethod,
+            transactionRef: sanitizeText(params.transactionRef, 80),
+            payerPhone: sanitizeText(params.payerPhone, 30),
+            status: 'active',
+          },
+          ...prev,
+        ]);
+        showToast(
+          'success',
+          lang === 'bn'
+            ? `${plan.nameBn} চালু হয়েছে! এখন ${nextCredits}টি প্রোফাইলের যোগাযোগ আনলক করতে পারবেন।`
+            : `${plan.nameEn} activated! You now have ${nextCredits} contact unlock credits.`,
+        );
+      } catch (error) {
+        handleFirestoreError(error, OperationType.WRITE, `membershipOrders/${orderId}`);
+      }
+    },
+    [user, account, lang, showToast],
+  );
+
+  const submitAssistedRequest = useCallback(
+    async (params: {
+      contactName: string;
+      phone: string;
+      forWhom: AssistedRequest['forWhom'];
+      preferredPlan: AssistedRequest['preferredPlan'];
+      requirements: string;
+    }) => {
+      if (!user) {
+        showToast(
+          'info',
+          lang === 'bn'
+            ? 'ঘটক সেবার অনুরোধ পাঠাতে আগে সাইন ইন করুন।'
+            : 'Please sign in to book an assisted matchmaking consultation.',
+        );
+        return;
+      }
+
+      const reqId = makeRandomId('asst');
+      try {
+        const payload = {
+          userId: user.uid,
+          contactName: sanitizeText(params.contactName, 100),
+          phone: sanitizeText(params.phone, 30),
+          forWhom: params.forWhom,
+          preferredPlan: params.preferredPlan,
+          requirements: sanitizeText(params.requirements, 800),
+          status: 'submitted' as const,
+          createdAt: serverTimestamp(),
+        };
+        await setDoc(doc(db, 'assistedRequests', reqId), payload);
+        setAssistedRequests((prev) => [
+          {
+            id: reqId,
+            userId: user.uid,
+            contactName: payload.contactName,
+            phone: payload.phone,
+            forWhom: payload.forWhom,
+            preferredPlan: payload.preferredPlan,
+            requirements: payload.requirements,
+            status: 'submitted',
+          },
+          ...prev,
+        ]);
+        showToast(
+          'success',
+          lang === 'bn'
+            ? 'আপনার অ্যাসিস্টেড ম্যাচমেকিং অনুরোধ গৃহীত হয়েছে। ঢাকা অফিস থেকে একজন রিলেশনশিপ ম্যানেজার যোগাযোগ করবেন।'
+            : 'Assisted matchmaking request submitted. A Dhaka relationship manager will contact your family.',
+        );
+      } catch (error) {
+        handleFirestoreError(error, OperationType.CREATE, `assistedRequests/${reqId}`);
+      }
+    },
+    [user, lang, showToast],
+  );
+
+  const submitProfileReport = useCallback(
+    async (profile: PublicProfile, reason: string, details: string) => {
+      if (!user) {
+        showToast('info', lang === 'bn' ? 'রিপোর্ট করতে সাইন ইন করুন।' : 'Please sign in to report.');
+        return;
+      }
+      const repId = makeRandomId('rep');
+      try {
+        await setDoc(doc(db, 'reports', repId), {
+          reporterId: user.uid,
+          targetProfileId: profile.id,
+          targetProfileCode: profile.profileCode,
+          reason: sanitizeText(reason, 100),
+          details: sanitizeText(details, 500),
+          status: 'open',
+          createdAt: serverTimestamp(),
+        });
+        showToast(
+          'success',
+          lang === 'bn'
+            ? `${profile.profileCode}-এর বিরুদ্ধে আপনার নিরাপত্তা রিপোর্ট জমা হয়েছে।`
+            : `Safety report submitted for ${profile.profileCode}.`,
+        );
+      } catch (error) {
+        handleFirestoreError(error, OperationType.CREATE, `reports/${repId}`);
+      }
+    },
+    [user, lang, showToast],
+  );
+
+  const profiles = useMemo(() => {
+    const merged = [...firestoreProfiles, ...SAMPLE_PROFILES];
+    return Array.from(new Map(merged.map((p) => [p.id, p])).values());
+  }, [firestoreProfiles]);
+
+  const value = useMemo<MatrimonyContextValue>(
+    () => ({
+      lang,
+      setLang,
+      user,
+      authReady,
+      isAdmin,
+      account,
+      profiles,
+      myProfile,
+      myPrivateContact,
+      shortlists,
+      sentInterests,
+      receivedInterests,
+      contactUnlocks,
+      messages,
+      orders,
+      assistedRequests,
+      loadingProfiles,
+      toast,
+      showToast,
+      clearToast,
+      signIn,
+      signOut,
+      saveMyProfile,
+      toggleShortlist,
+      sendInterest,
+      respondInterest,
+      unlockProfileContact,
+      fetchUnlockedContact,
+      sendMessage,
+      submitMembershipUpgrade,
+      submitAssistedRequest,
+      submitProfileReport,
+      refreshDirectory: loadDirectoryProfiles,
+    }),
+    [
+      lang,
+      setLang,
+      user,
+      authReady,
+      isAdmin,
+      account,
+      profiles,
+      myProfile,
+      myPrivateContact,
+      shortlists,
+      sentInterests,
+      receivedInterests,
+      contactUnlocks,
+      messages,
+      orders,
+      assistedRequests,
+      loadingProfiles,
+      toast,
+      showToast,
+      clearToast,
+      signIn,
+      signOut,
+      saveMyProfile,
+      toggleShortlist,
+      sendInterest,
+      respondInterest,
+      unlockProfileContact,
+      fetchUnlockedContact,
+      sendMessage,
+      submitMembershipUpgrade,
+      submitAssistedRequest,
+      submitProfileReport,
+      loadDirectoryProfiles,
+    ],
+  );
+
+  return <MatrimonyContext.Provider value={value}>{children}</MatrimonyContext.Provider>;
+}
+
+export function useMatrimony() {
+  const ctx = useContext(MatrimonyContext);
+  if (!ctx) throw new Error('useMatrimony must be used within MatrimonyProvider');
+  return ctx;
+}

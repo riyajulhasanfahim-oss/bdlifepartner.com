@@ -1,0 +1,6 @@
+{
+  "name": "Borbodhu — বরবধূ",
+  "description": "Trusted Bangladeshi matrimony and marriage biodata platform for families in Bangladesh and the global diaspora, featuring privacy-first profiles, bilingual search, free biodata maker, and assisted matchmaking.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

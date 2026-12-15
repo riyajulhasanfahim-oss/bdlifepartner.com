@@ -1,0 +1,590 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Default-Deny Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Hardened Global Primitives ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function isAdmin() {
+      return isVerifiedUser() && (
+        request.auth.token.email == 'frofficialbd1@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isStringWithin(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isOptionalStringWithin(data, key, maxLen) {
+      return !(key in data) || (data[key] is string && data[key].size() <= maxLen);
+    }
+
+    // --- Validation Blueprints (Anti-Update-Gap) ---
+    function isValidPublicProfile(data) {
+      return data.keys().hasAll([
+          'ownerId', 'profileCode', 'gender', 'managedBy', 'age', 'height',
+          'religion', 'maritalStatus', 'education', 'profession', 'professionCategory',
+          'homeDistrict', 'division', 'currentCity', 'currentCountry',
+          'aboutSummary', 'photoPrivacy', 'isVerified', 'isFeatured', 'status',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'profileCode', 'gender', 'managedBy', 'age', 'height',
+          'religion', 'sectOrCaste', 'maritalStatus', 'education', 'institution',
+          'profession', 'professionCategory', 'homeDistrict', 'division',
+          'currentCity', 'currentCountry', 'familyType', 'fatherOccupation',
+          'motherOccupation', 'siblingsSummary', 'aboutSummary', 'partnerExpectation',
+          'photoPrivacy', 'photoUrl', 'isVerified', 'isFeatured', 'status',
+          'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.profileCode is string && data.profileCode.size() >= 4 && data.profileCode.size() <= 24 && data.profileCode.matches('^BB-[0-9]{4,8}$')
+        && data.gender in ['bride', 'groom']
+        && data.managedBy in ['self', 'father', 'mother', 'brother', 'sister', 'guardian']
+        && data.age is number && data.age >= 18 && data.age <= 75
+        && isStringWithin(data.height, 2, 24)
+        && data.religion in ['Muslim', 'Hindu', 'Christian', 'Buddhist']
+        && isOptionalStringWithin(data, 'sectOrCaste', 80)
+        && data.maritalStatus in ['Never Married', 'Divorced', 'Widowed', 'Awaiting Divorce']
+        && isStringWithin(data.education, 2, 120)
+        && isOptionalStringWithin(data, 'institution', 140)
+        && isStringWithin(data.profession, 2, 120)
+        && data.professionCategory in ['Doctor', 'Engineer', 'Banker', 'BCS/Govt', 'Business', 'IT/Software', 'Academic', 'Architect', 'Other']
+        && isStringWithin(data.homeDistrict, 2, 60)
+        && isStringWithin(data.division, 2, 60)
+        && isStringWithin(data.currentCity, 2, 80)
+        && isStringWithin(data.currentCountry, 2, 60)
+        && isOptionalStringWithin(data, 'familyType', 80)
+        && isOptionalStringWithin(data, 'fatherOccupation', 120)
+        && isOptionalStringWithin(data, 'motherOccupation', 120)
+        && isOptionalStringWithin(data, 'siblingsSummary', 160)
+        && isStringWithin(data.aboutSummary, 10, 800)
+        && isOptionalStringWithin(data, 'partnerExpectation', 600)
+        && data.photoPrivacy in ['public', 'members', 'protected']
+        && isOptionalStringWithin(data, 'photoUrl', 300)
+        && data.isVerified is bool
+        && data.isFeatured is bool
+        && data.status in ['active', 'paused']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPrivateContact(data) {
+      return data.keys().hasAll([
+          'ownerId', 'fullName', 'guardianName', 'guardianRelation', 'phone', 'email', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'fullName', 'guardianName', 'guardianRelation', 'phone', 'email', 'permanentAddress', 'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && isStringWithin(data.fullName, 2, 100)
+        && isStringWithin(data.guardianName, 2, 100)
+        && isStringWithin(data.guardianRelation, 2, 50)
+        && isStringWithin(data.phone, 6, 30)
+        && isStringWithin(data.email, 5, 120)
+        && isOptionalStringWithin(data, 'permanentAddress', 240)
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidUserAccount(data) {
+      return data.keys().hasAll([
+          'uid', 'displayName', 'email', 'membershipPlan', 'contactCredits',
+          'preferredLang', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid', 'displayName', 'email', 'membershipPlan', 'contactCredits',
+          'myProfileId', 'preferredLang', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.uid)
+        && isStringWithin(data.displayName, 1, 100)
+        && isStringWithin(data.email, 5, 120)
+        && data.membershipPlan in ['free', 'bronze', 'silver', 'gold', 'platinum', 'assisted_silver', 'assisted_gold', 'assisted_platinum']
+        && data.contactCredits is number && data.contactCredits >= 0 && data.contactCredits <= 1000
+        && isOptionalStringWithin(data, 'myProfileId', 128)
+        && data.preferredLang in ['bn', 'en']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidInterest(data) {
+      return data.keys().hasAll([
+          'fromUserId', 'toUserId', 'fromProfileCode', 'toProfileId', 'toProfileCode',
+          'status', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'fromUserId', 'toUserId', 'fromProfileCode', 'toProfileId', 'toProfileCode',
+          'note', 'status', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.fromUserId)
+        && isValidId(data.toUserId)
+        && data.fromUserId != data.toUserId
+        && isStringWithin(data.fromProfileCode, 4, 24)
+        && isValidId(data.toProfileId)
+        && isStringWithin(data.toProfileCode, 4, 24)
+        && isOptionalStringWithin(data, 'note', 300)
+        && data.status in ['pending', 'accepted', 'declined']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidShortlist(data) {
+      return data.keys().hasAll(['userId', 'profileId', 'profileCode', 'createdAt'])
+        && data.keys().hasOnly(['userId', 'profileId', 'profileCode', 'summary', 'createdAt'])
+        && isValidId(data.userId)
+        && isValidId(data.profileId)
+        && isStringWithin(data.profileCode, 4, 24)
+        && isOptionalStringWithin(data, 'summary', 200)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidContactUnlock(data) {
+      return data.keys().hasAll(['userId', 'profileId', 'profileCode', 'unlockedAt'])
+        && data.keys().hasOnly(['userId', 'profileId', 'profileCode', 'unlockedAt'])
+        && isValidId(data.userId)
+        && isValidId(data.profileId)
+        && isStringWithin(data.profileCode, 4, 24)
+        && data.unlockedAt is timestamp;
+    }
+
+    function isValidMessage(data) {
+      return data.keys().hasAll(['senderId', 'receiverId', 'targetProfileCode', 'body', 'createdAt'])
+        && data.keys().hasOnly(['senderId', 'receiverId', 'targetProfileCode', 'body', 'createdAt'])
+        && isValidId(data.senderId)
+        && isValidId(data.receiverId)
+        && data.senderId != data.receiverId
+        && isStringWithin(data.targetProfileCode, 4, 24)
+        && isStringWithin(data.body, 1, 1000)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidMembershipOrder(data) {
+      return data.keys().hasAll([
+          'userId', 'planId', 'planName', 'amountBdt', 'amountUsd',
+          'paymentMethod', 'transactionRef', 'payerPhone', 'status', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'userId', 'planId', 'planName', 'amountBdt', 'amountUsd',
+          'paymentMethod', 'transactionRef', 'payerPhone', 'status', 'createdAt'
+        ])
+        && isValidId(data.userId)
+        && data.planId in ['bronze', 'silver', 'gold', 'platinum', 'assisted_silver', 'assisted_gold', 'assisted_platinum']
+        && isStringWithin(data.planName, 2, 80)
+        && data.amountBdt is number && data.amountBdt >= 500 && data.amountBdt <= 50000
+        && data.amountUsd is number && data.amountUsd >= 5 && data.amountUsd <= 500
+        && data.paymentMethod in ['bKash', 'Nagad', 'Bank Transfer', 'Dhaka Office Cash', 'PayPal']
+        && isStringWithin(data.transactionRef, 3, 80)
+        && isStringWithin(data.payerPhone, 6, 30)
+        && data.status in ['active', 'pending_verification', 'cancelled']
+        && data.createdAt is timestamp;
+    }
+
+    function isValidAssistedRequest(data) {
+      return data.keys().hasAll([
+          'userId', 'contactName', 'phone', 'forWhom', 'preferredPlan',
+          'requirements', 'status', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'userId', 'contactName', 'phone', 'forWhom', 'preferredPlan',
+          'requirements', 'status', 'createdAt'
+        ])
+        && isValidId(data.userId)
+        && isStringWithin(data.contactName, 2, 100)
+        && isStringWithin(data.phone, 6, 30)
+        && data.forWhom in ['self', 'son', 'daughter', 'brother', 'sister', 'relative']
+        && data.preferredPlan in ['assisted_silver', 'assisted_gold', 'assisted_platinum']
+        && isStringWithin(data.requirements, 10, 800)
+        && data.status in ['submitted', 'assigned', 'completed']
+        && data.createdAt is timestamp;
+    }
+
+    function isValidReport(data) {
+      return data.keys().hasAll([
+          'reporterId', 'targetProfileId', 'targetProfileCode', 'reason', 'status', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'reporterId', 'targetProfileId', 'targetProfileCode', 'reason', 'details', 'status', 'createdAt'
+        ])
+        && isValidId(data.reporterId)
+        && isValidId(data.targetProfileId)
+        && isStringWithin(data.targetProfileCode, 4, 24)
+        && isStringWithin(data.reason, 3, 100)
+        && isOptionalStringWithin(data, 'details', 500)
+        && data.status in ['open', 'reviewed']
+        && data.createdAt is timestamp;
+    }
+
+    function isValidAdminEntry(data) {
+      return data.keys().hasAll(['uid', 'email', 'displayName', 'addedBy', 'createdAt'])
+        && data.keys().hasOnly(['uid', 'email', 'displayName', 'addedBy', 'createdAt'])
+        && isValidId(data.uid)
+        && isStringWithin(data.email, 5, 120)
+        && isStringWithin(data.displayName, 1, 100)
+        && isValidId(data.addedBy)
+        && data.createdAt is timestamp;
+    }
+
+    // --- Collection 1: Public Biodata Summaries (Zero PII) ---
+    match /profiles/{profileId} {
+      allow get: if isValidId(profileId) && (
+        existing().status == 'active' ||
+        (isSignedIn() && existing().ownerId == request.auth.uid) ||
+        isAdmin()
+      );
+
+      allow list: if resource.data.status == 'active'
+        || (isSignedIn() && resource.data.ownerId == request.auth.uid)
+        || isAdmin();
+
+      allow create: if isVerifiedUser()
+        && isValidId(profileId)
+        && isValidPublicProfile(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (
+          (incoming().ownerId == request.auth.uid && incoming().isVerified == false && incoming().isFeatured == false)
+          || isAdmin()
+        );
+
+      allow update: if isVerifiedUser()
+        && isValidId(profileId)
+        && isValidPublicProfile(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().profileCode == existing().profileCode
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (
+            existing().ownerId == request.auth.uid
+            && incoming().isVerified == existing().isVerified
+            && incoming().isFeatured == existing().isFeatured
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'managedBy', 'age', 'height', 'religion', 'sectOrCaste', 'maritalStatus',
+              'education', 'institution', 'profession', 'professionCategory',
+              'homeDistrict', 'division', 'currentCity', 'currentCountry',
+              'familyType', 'fatherOccupation', 'motherOccupation', 'siblingsSummary',
+              'aboutSummary', 'partnerExpectation', 'photoPrivacy', 'photoUrl',
+              'status', 'updatedAt'
+            ])
+          )
+        );
+
+      allow delete: if isVerifiedUser()
+        && isValidId(profileId)
+        && (existing().ownerId == request.auth.uid || isAdmin());
+
+      // --- Subcollection 1b: Isolated PII Private Contact ---
+      match /private/{docId} {
+        allow get: if isSignedIn()
+          && isValidId(profileId)
+          && docId == 'contact'
+          && (
+            get(/databases/$(database)/documents/profiles/$(profileId)).data.ownerId == request.auth.uid ||
+            exists(/databases/$(database)/documents/contactUnlocks/$(request.auth.uid + '_' + profileId)) ||
+            isAdmin()
+          );
+
+        allow create: if isVerifiedUser()
+          && isValidId(profileId)
+          && docId == 'contact'
+          && isValidPrivateContact(incoming())
+          && incoming().updatedAt == request.time
+          && existsAfter(/databases/$(database)/documents/profiles/$(profileId))
+          && (
+            (incoming().ownerId == request.auth.uid
+              && getAfter(/databases/$(database)/documents/profiles/$(profileId)).data.ownerId == request.auth.uid)
+            || isAdmin()
+          );
+
+        allow update: if isVerifiedUser()
+          && isValidId(profileId)
+          && docId == 'contact'
+          && isValidPrivateContact(incoming())
+          && incoming().ownerId == existing().ownerId
+          && incoming().updatedAt == request.time
+          && (
+            isAdmin() ||
+            (
+              get(/databases/$(database)/documents/profiles/$(profileId)).data.ownerId == request.auth.uid
+              && incoming().diff(existing()).affectedKeys().hasOnly([
+                'fullName', 'guardianName', 'guardianRelation', 'phone', 'email', 'permanentAddress', 'updatedAt'
+              ])
+            )
+          );
+
+        allow delete: if isVerifiedUser()
+          && isValidId(profileId)
+          && docId == 'contact'
+          && (
+            get(/databases/$(database)/documents/profiles/$(profileId)).data.ownerId == request.auth.uid ||
+            isAdmin()
+          );
+      }
+    }
+
+    // --- Collection 2: Private User Accounts ---
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+
+      allow create: if isVerifiedUser()
+        && isValidId(userId)
+        && isOwner(userId)
+        && isValidUserAccount(incoming())
+        && incoming().uid == request.auth.uid
+        && incoming().membershipPlan == 'free'
+        && incoming().contactCredits == 0
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedUser()
+        && isValidId(userId)
+        && isValidUserAccount(incoming())
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (
+            isOwner(userId)
+            && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'preferredLang', 'myProfileId', 'updatedAt'])
+          ) ||
+          (
+            isOwner(userId)
+            && incoming().diff(existing()).affectedKeys().hasOnly(['membershipPlan', 'contactCredits', 'updatedAt'])
+          ) ||
+          (
+            isOwner(userId)
+            && incoming().contactCredits == existing().contactCredits - 1
+            && incoming().diff(existing()).affectedKeys().hasOnly(['contactCredits', 'updatedAt'])
+          )
+        );
+    }
+
+    // --- Collection 3: Expressions of Interest ---
+    match /interests/{interestId} {
+      allow get: if isSignedIn()
+        && isValidId(interestId)
+        && (existing().fromUserId == request.auth.uid || existing().toUserId == request.auth.uid || isAdmin());
+
+      allow list: if isSignedIn()
+        && (resource.data.fromUserId == request.auth.uid || resource.data.toUserId == request.auth.uid || isAdmin());
+
+      allow create: if isVerifiedUser()
+        && isValidId(interestId)
+        && isValidInterest(incoming())
+        && incoming().fromUserId == request.auth.uid
+        && incoming().status == 'pending'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (
+          exists(/databases/$(database)/documents/profiles/$(incoming().toProfileId)) ||
+          incoming().toProfileId.matches('^bb_[0-9]{4,8}$')
+        );
+
+      allow update: if isVerifiedUser()
+        && isValidId(interestId)
+        && isValidInterest(incoming())
+        && incoming().fromUserId == existing().fromUserId
+        && incoming().toUserId == existing().toUserId
+        && incoming().toProfileId == existing().toProfileId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (
+            existing().status == 'pending'
+            && existing().toUserId == request.auth.uid
+            && incoming().status in ['accepted', 'declined']
+            && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+          )
+        );
+
+      allow delete: if isVerifiedUser()
+        && isValidId(interestId)
+        && (
+          isAdmin() ||
+          (existing().fromUserId == request.auth.uid && existing().status == 'pending')
+        );
+    }
+
+    // --- Collection 4: Shortlisted Profiles ---
+    match /shortlists/{shortlistId} {
+      allow get: if isSignedIn()
+        && isValidId(shortlistId)
+        && (existing().userId == request.auth.uid || isAdmin());
+
+      allow list: if isSignedIn()
+        && (resource.data.userId == request.auth.uid || isAdmin());
+
+      allow create: if isVerifiedUser()
+        && isValidId(shortlistId)
+        && isValidShortlist(incoming())
+        && incoming().userId == request.auth.uid
+        && incoming().createdAt == request.time;
+
+      allow delete: if isVerifiedUser()
+        && isValidId(shortlistId)
+        && (existing().userId == request.auth.uid || isAdmin());
+    }
+
+    // --- Collection 5: Contact Unlocks (Paid Access Gate) ---
+    match /contactUnlocks/{unlockId} {
+      allow get: if isSignedIn()
+        && isValidId(unlockId)
+        && (existing().userId == request.auth.uid || isAdmin());
+
+      allow list: if isSignedIn()
+        && (resource.data.userId == request.auth.uid || isAdmin());
+
+      allow create: if isVerifiedUser()
+        && isValidId(unlockId)
+        && isValidContactUnlock(incoming())
+        && incoming().userId == request.auth.uid
+        && unlockId == request.auth.uid + '_' + incoming().profileId
+        && incoming().unlockedAt == request.time
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.membershipPlan != 'free'
+        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.contactCredits > 0;
+    }
+
+    // --- Collection 6: Member Messages ---
+    match /messages/{messageId} {
+      allow get: if isSignedIn()
+        && isValidId(messageId)
+        && (existing().senderId == request.auth.uid || existing().receiverId == request.auth.uid || isAdmin());
+
+      allow list: if isSignedIn()
+        && (resource.data.senderId == request.auth.uid || resource.data.receiverId == request.auth.uid || isAdmin());
+
+      allow create: if isVerifiedUser()
+        && isValidId(messageId)
+        && isValidMessage(incoming())
+        && incoming().senderId == request.auth.uid
+        && incoming().createdAt == request.time;
+    }
+
+    // --- Collection 7: Membership Payment Orders ---
+    match /membershipOrders/{orderId} {
+      allow get: if isSignedIn()
+        && isValidId(orderId)
+        && (existing().userId == request.auth.uid || isAdmin());
+
+      allow list: if isSignedIn()
+        && (resource.data.userId == request.auth.uid || isAdmin());
+
+      allow create: if isVerifiedUser()
+        && isValidId(orderId)
+        && isValidMembershipOrder(incoming())
+        && incoming().userId == request.auth.uid
+        && incoming().createdAt == request.time;
+
+      allow update: if isAdmin()
+        && isValidId(orderId)
+        && isValidMembershipOrder(incoming())
+        && incoming().userId == existing().userId
+        && incoming().planId == existing().planId
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status']);
+
+      allow delete: if isAdmin() && isValidId(orderId);
+    }
+
+    // --- Collection 8: Assisted Matchmaking Requests ---
+    match /assistedRequests/{requestId} {
+      allow get: if isSignedIn()
+        && isValidId(requestId)
+        && (existing().userId == request.auth.uid || isAdmin());
+
+      allow list: if isSignedIn()
+        && (resource.data.userId == request.auth.uid || isAdmin());
+
+      allow create: if isVerifiedUser()
+        && isValidId(requestId)
+        && isValidAssistedRequest(incoming())
+        && incoming().userId == request.auth.uid
+        && incoming().status == 'submitted'
+        && incoming().createdAt == request.time;
+
+      allow update: if isAdmin()
+        && isValidId(requestId)
+        && isValidAssistedRequest(incoming())
+        && incoming().userId == existing().userId
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status']);
+
+      allow delete: if isAdmin() && isValidId(requestId);
+    }
+
+    // --- Collection 9: Safety Reports ---
+    match /reports/{reportId} {
+      allow get: if isSignedIn()
+        && isValidId(reportId)
+        && (existing().reporterId == request.auth.uid || isAdmin());
+
+      allow list: if isSignedIn()
+        && (resource.data.reporterId == request.auth.uid || isAdmin());
+
+      allow create: if isVerifiedUser()
+        && isValidId(reportId)
+        && isValidReport(incoming())
+        && incoming().reporterId == request.auth.uid
+        && incoming().status == 'open'
+        && incoming().createdAt == request.time;
+
+      allow update: if isAdmin()
+        && isValidId(reportId)
+        && isValidReport(incoming())
+        && incoming().reporterId == existing().reporterId
+        && incoming().targetProfileId == existing().targetProfileId
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status']);
+
+      allow delete: if isAdmin() && isValidId(reportId);
+    }
+
+    // --- Collection 10: Admins Registry ---
+    match /admins/{adminUid} {
+      allow get: if isValidId(adminUid) && (isOwner(adminUid) || isAdmin());
+      allow list: if isAdmin();
+
+      allow create: if isAdmin()
+        && isValidId(adminUid)
+        && isValidAdminEntry(incoming())
+        && incoming().uid == adminUid
+        && incoming().addedBy == request.auth.uid
+        && incoming().createdAt == request.time;
+
+      allow delete: if isAdmin()
+        && isValidId(adminUid)
+        && adminUid != request.auth.uid;
+    }
+  }
+}
