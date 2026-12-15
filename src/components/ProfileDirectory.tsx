@@ -1,3 +1,4 @@
+import { memo } from 'react';
 import { Bookmark, Lock, ShieldCheck, UserCheck } from 'lucide-react';
 import { useMatrimony } from '../context/MatrimonyContext';
 import {
@@ -15,7 +16,7 @@ interface ProfileDirectoryProps {
   hasActiveFilters: boolean;
 }
 
-export function ProfileDirectory({
+export const ProfileDirectory = memo(function ProfileDirectory({
   profiles,
   onSelectProfile,
   onResetFilters,
@@ -24,7 +25,7 @@ export function ProfileDirectory({
   const { lang, user, shortlists, contactUnlocks, toggleShortlist } = useMatrimony();
 
   return (
-    <section id="directory-section" className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-14">
+    <section id="directory-section" className="cv-auto max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-14">
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-6 border-b border-[#DCE4F0]">
         <div>
           <p className="text-xs font-semibold tracking-wide text-[#1D4ED8] mb-1">
@@ -87,7 +88,7 @@ export function ProfileDirectory({
             return (
               <article
                 key={profile.id}
-                className="bg-white border border-[#DCE4F0] rounded-xl overflow-hidden flex flex-col hover:border-[#93C5FD] transition-colors"
+                className="bg-white border border-[#D6E2FF] rounded-2xl overflow-hidden flex flex-col hover:border-[#60A5FA] hover:shadow-md transition-colors"
               >
                 {/* Portrait / Privacy Veiled Header */}
                 <div className="relative aspect-[4/3] bg-[#EEF3FA] overflow-hidden">
@@ -95,6 +96,8 @@ export function ProfileDirectory({
                     <img
                       src={profile.photoUrl}
                       alt={`${profile.profileCode} portrait`}
+                      loading="lazy"
+                      decoding="async"
                       referrerPolicy="no-referrer"
                       className="w-full h-full object-cover object-top"
                     />
@@ -145,14 +148,14 @@ export function ProfileDirectory({
                     <button
                       type="button"
                       onClick={() => onSelectProfile(profile)}
-                      className="font-mono-tabular text-base font-bold text-[#1E3A8A] hover:text-[#1D4ED8] hover:underline cursor-pointer"
+                      className="font-mono-tabular text-base font-bold text-[#163B9E] hover:text-[#2563EB] hover:underline cursor-pointer"
                     >
                       {profile.profileCode}
                     </button>
-                    <div className="flex items-center gap-1.5 text-xs font-semibold text-[#A16207]">
+                    <div className="flex items-center gap-1.5 text-xs font-bold text-[#B45309]">
                       {profile.isVerified && (
                         <>
-                          <ShieldCheck className="w-3.5 h-3.5 text-[#CA8A04]" aria-hidden="true" />
+                          <ShieldCheck className="w-3.5 h-3.5 text-[#D97706]" aria-hidden="true" />
                           <span>{lang === 'bn' ? 'যাচাইকৃত' : 'Verified'}</span>
                         </>
                       )}
@@ -212,11 +215,11 @@ export function ProfileDirectory({
                   </dl>
 
                   {/* Single Primary Card Action */}
-                  <div className="mt-5 pt-4 border-t border-[#E8EEF7]">
+                  <div className="mt-5 pt-4 border-t border-[#E8F0FE]">
                     <button
                       type="button"
                       onClick={() => onSelectProfile(profile)}
-                      className="w-full py-2.5 px-4 text-sm font-semibold text-[#1E3A8A] bg-[#EFF6FF] hover:bg-[#1D4ED8] hover:text-white rounded-lg transition-colors whitespace-nowrap cursor-pointer"
+                      className="w-full py-2.5 px-4 text-sm font-bold text-[#163B9E] bg-gradient-to-r from-[#EFF6FF] to-[#DBEAFE] hover:from-[#1D4ED8] hover:to-[#2563EB] hover:text-white border border-[#BFDBFE] hover:border-[#1D4ED8] rounded-xl transition-colors whitespace-nowrap cursor-pointer"
                     >
                       {lang === 'bn' ? 'সম্পূর্ণ বায়োডাটা দেখুন' : 'View Full Biodata'}
                     </button>
@@ -229,4 +232,4 @@ export function ProfileDirectory({
       )}
     </section>
   );
-}
+});

@@ -1,4 +1,4 @@
-import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { onAuthStateChanged, type User } from 'firebase/auth';
 import {
   collection,
@@ -130,6 +130,8 @@ function makeRandomId(prefix: string): string {
 
 export function MatrimonyProvider({ children }: { children: React.ReactNode }) {
   const [lang, setLangState] = useState<Language>('bn');
+  const langRef = useRef<Language>('bn');
+  langRef.current = lang;
   const [user, setUser] = useState<User | null>(null);
   const [authReady, setAuthReady] = useState(false);
   const [isAdmin, setIsAdmin] = useState(false);
@@ -201,7 +203,7 @@ export function MatrimonyProvider({ children }: { children: React.ReactNode }) {
             email: sanitizeText(firebaseUser.email || 'member@bdlifepartner.com', 120),
             membershipPlan: 'free' as MembershipPlanId,
             contactCredits: 0,
-            preferredLang: lang,
+            preferredLang: langRef.current,
             createdAt: serverTimestamp(),
             updatedAt: serverTimestamp(),
           };
@@ -212,7 +214,7 @@ export function MatrimonyProvider({ children }: { children: React.ReactNode }) {
             email: initialPayload.email,
             membershipPlan: 'free',
             contactCredits: 0,
-            preferredLang: lang,
+            preferredLang: langRef.current,
           };
         } else {
           acct = userSnap.data() as UserAccount;
@@ -315,7 +317,7 @@ export function MatrimonyProvider({ children }: { children: React.ReactNode }) {
         handleFirestoreError(error, OperationType.GET, `users/${uid}`);
       }
     },
-    [lang],
+    [],
   );
 
   useEffect(() => {

@@ -155,7 +155,7 @@ export function ProfileDetailModal({
       role="dialog"
       aria-modal="true"
       aria-label={`Biodata ${profile.profileCode}`}
-      className="fixed inset-0 z-50 bg-[#0B1D42]/65 backdrop-blur-[2px] flex items-center justify-center p-4 overflow-y-auto"
+      className="fixed inset-0 z-50 bg-[#081A4B]/70 flex items-center justify-center p-4 overflow-y-auto"
     >
       <div className="bg-white w-full max-w-4xl rounded-xl border border-[#DCE4F0] shadow-2xl overflow-hidden my-8 max-h-[90vh] flex flex-col">
         {/* Modal Header */}

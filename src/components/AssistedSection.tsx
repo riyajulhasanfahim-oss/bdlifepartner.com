@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { memo, useState } from 'react';
 import { ASSISTED_IMAGE } from '../data/sampleProfiles';
 import { useMatrimony } from '../context/MatrimonyContext';
 import type { AssistedRequest } from '../types/matrimony';
@@ -8,7 +8,7 @@ interface AssistedSectionProps {
   onGoToAssisted?: () => void;
 }
 
-export function AssistedSection({ showForm = false, onGoToAssisted }: AssistedSectionProps) {
+export const AssistedSection = memo(function AssistedSection({ showForm = false, onGoToAssisted }: AssistedSectionProps) {
   const { lang, user, signIn, submitAssistedRequest } = useMatrimony();
   const [contactName, setContactName] = useState('');
   const [phone, setPhone] = useState('');
@@ -42,7 +42,7 @@ export function AssistedSection({ showForm = false, onGoToAssisted }: AssistedSe
   };
 
   return (
-    <section className="bg-white border-y border-[#DCE4F0]">
+    <section className="cv-auto bg-white border-y border-[#DCE4F0]">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-stretch">
           {/* Editorial Photo Column */}
@@ -55,6 +55,8 @@ export function AssistedSection({ showForm = false, onGoToAssisted }: AssistedSe
                     ? 'ঢাকায় পারিবারিক ম্যাচমেকিং পরামর্শ'
                     : 'Family consultation with dedicated matchmaker in Dhaka'
                 }
+                loading="lazy"
+                decoding="async"
                 referrerPolicy="no-referrer"
                 className="w-full h-full object-cover"
               />
@@ -124,7 +126,7 @@ export function AssistedSection({ showForm = false, onGoToAssisted }: AssistedSe
                 <button
                   type="button"
                   onClick={onGoToAssisted}
-                  className="px-5 py-2.5 text-sm font-bold text-[#0B1D42] bg-[#FACC15] hover:bg-[#FDE047] rounded-lg transition-colors whitespace-nowrap cursor-pointer"
+                  className="px-5 py-2.5 text-sm font-bold text-[#081A4B] bg-gradient-to-r from-[#FDE047] via-[#FACC15] to-[#F59E0B] hover:from-[#FEF08A] hover:to-[#FBBF24] rounded-xl shadow-md shadow-[#F59E0B]/25 transition-colors whitespace-nowrap cursor-pointer"
                 >
                   {lang === 'bn'
                     ? 'ঘটক সেবার জন্য অনুরোধ করুন'
@@ -272,4 +274,4 @@ export function AssistedSection({ showForm = false, onGoToAssisted }: AssistedSe
       </div>
     </section>
   );
-}
+});

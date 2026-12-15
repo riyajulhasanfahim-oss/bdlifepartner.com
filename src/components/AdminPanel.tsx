@@ -1592,7 +1592,7 @@ export function AdminPanel({ onExitAdmin, onGoToMemberDashboard }: AdminPanelPro
       {/* ===================== MOBILE FIXED BOTTOM TAB BAR ===================== */}
       <nav
         aria-label="Admin mobile navigation"
-        className="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-[#0B1D42]/95 backdrop-blur-md border-t border-[#1E3A8A] grid grid-cols-5 h-16"
+        className="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-[#081A4B] border-t border-[#1E3A8A] grid grid-cols-5 h-16"
       >
         {(
           [
@@ -1640,7 +1640,7 @@ export function AdminPanel({ onExitAdmin, onGoToMemberDashboard }: AdminPanelPro
       {mobileDrawerOpen && (
         <div className="lg:hidden fixed inset-0 z-50 flex">
           <div
-            className="fixed inset-0 bg-[#0B1D42]/60 backdrop-blur-[2px]"
+            className="fixed inset-0 bg-[#081A4B]/65"
             onClick={() => setMobileDrawerOpen(false)}
           />
           <div className="relative z-10 w-72 max-w-[85vw] bg-[#0B1D42] text-white h-full flex flex-col shadow-2xl">
@@ -1719,7 +1719,7 @@ export function AdminPanel({ onExitAdmin, onGoToMemberDashboard }: AdminPanelPro
         <div
           role="dialog"
           aria-modal="true"
-          className="fixed inset-0 z-50 bg-[#0B1D42]/65 backdrop-blur-[2px] flex items-end sm:items-center justify-center sm:p-4"
+          className="fixed inset-0 z-50 bg-[#081A4B]/70 flex items-end sm:items-center justify-center sm:p-4"
         >
           <div className="bg-white w-full sm:max-w-lg rounded-t-3xl sm:rounded-2xl border border-[#DCE4F0] shadow-2xl overflow-hidden max-h-[90vh] flex flex-col">
             <div className="sm:hidden w-10 h-1.5 bg-[#C7D3E6] rounded-full mx-auto mt-3" />
@@ -1814,7 +1814,7 @@ export function AdminPanel({ onExitAdmin, onGoToMemberDashboard }: AdminPanelPro
         <div
           role="dialog"
           aria-modal="true"
-          className="fixed inset-0 z-50 bg-[#0B1D42]/65 backdrop-blur-[2px] flex items-end sm:items-center justify-center sm:p-4"
+          className="fixed inset-0 z-50 bg-[#081A4B]/70 flex items-end sm:items-center justify-center sm:p-4"
         >
           <div className="bg-white w-full sm:max-w-md rounded-t-3xl sm:rounded-2xl border border-[#DCE4F0] shadow-2xl overflow-hidden">
             <div className="sm:hidden w-10 h-1.5 bg-[#C7D3E6] rounded-full mx-auto mt-3" />

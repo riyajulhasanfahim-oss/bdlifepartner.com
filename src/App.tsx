@@ -1,20 +1,31 @@
-import { useEffect, useMemo, useState } from 'react';
+import { lazy, Suspense, useCallback, useDeferredValue, useEffect, useMemo, useState } from 'react';
 import { Crown, FileText, Handshake, Home, UserCircle, X } from 'lucide-react';
-import { AdminPanel } from './components/AdminPanel';
 import { AssistedSection } from './components/AssistedSection';
-import { BiodataMaker } from './components/BiodataMaker';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { Footer } from './components/Footer';
 import { Header, type AppView } from './components/Header';
 import { HeroSearch } from './components/HeroSearch';
-import { MemberDashboard } from './components/MemberDashboard';
 import { MembershipPlans } from './components/MembershipPlans';
-import { ProfileDetailModal } from './components/ProfileDetailModal';
+import { OfflineIndicator, PWAInstallBar } from './components/PWAInstallBar';
 import { ProfileDirectory } from './components/ProfileDirectory';
 import { TrustAndHelp } from './components/TrustAndHelp';
 import { MatrimonyProvider, useMatrimony } from './context/MatrimonyContext';
 import type { PublicProfile, SearchFilters } from './types/matrimony';
 import { parseNaturalLanguageQuery } from './utils/naturalSearch';
+
+// Lazy-load secondary heavy views to keep initial page load fast and responsive
+const AdminPanel = lazy(() =>
+  import('./components/AdminPanel').then((m) => ({ default: m.AdminPanel })),
+);
+const BiodataMaker = lazy(() =>
+  import('./components/BiodataMaker').then((m) => ({ default: m.BiodataMaker })),
+);
+const MemberDashboard = lazy(() =>
+  import('./components/MemberDashboard').then((m) => ({ default: m.MemberDashboard })),
+);
+const ProfileDetailModal = lazy(() =>
+  import('./components/ProfileDetailModal').then((m) => ({ default: m.ProfileDetailModal })),
+);
 
 const DEFAULT_FILTERS: SearchFilters = {
   naturalQuery: '',
@@ -28,12 +39,21 @@ const DEFAULT_FILTERS: SearchFilters = {
   verifiedOnly: false,
 };
 
+function ViewFallback({ isBn }: { isBn: boolean }) {
+  return (
+    <div className="max-w-7xl mx-auto px-4 py-20 text-center text-sm font-medium text-[#475569]">
+      {isBn ? 'লোড হচ্ছে...' : 'Loading...'}
+    </div>
+  );
+}
+
 function BorbodhuAppShell() {
   const { lang, user, profiles, toast, clearToast, signIn } = useMatrimony();
   const [activeView, setActiveView] = useState<AppView>(() =>
     window.location.hash === '#admin' ? 'admin' : 'home',
   );
   const [filters, setFilters] = useState<SearchFilters>(DEFAULT_FILTERS);
+  const deferredFilters = useDeferredValue(filters);
   const [selectedProfile, setSelectedProfile] = useState<PublicProfile | null>(null);
 
   useEffect(() => {
@@ -46,7 +66,7 @@ function BorbodhuAppShell() {
     return () => window.removeEventListener('hashchange', onHashChange);
   }, []);
 
-  const navigateTo = (view: AppView) => {
+  const navigateTo = useCallback((view: AppView) => {
     setActiveView(view);
     if (view === 'admin') {
       if (window.location.hash !== '#admin') {
@@ -55,28 +75,32 @@ function BorbodhuAppShell() {
     } else if (window.location.hash === '#admin') {
       window.history.replaceState(null, '', window.location.pathname + window.location.search);
     }
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-  };
+    window.scrollTo({ top: 0, behavior: 'auto' });
+  }, []);
 
   const filteredProfiles = useMemo(() => {
-    const parsedNatural = parseNaturalLanguageQuery(filters.naturalQuery);
+    const parsedNatural = parseNaturalLanguageQuery(deferredFilters.naturalQuery);
     const effectiveGender =
-      filters.gender !== 'all' ? filters.gender : parsedNatural.gender || 'all';
+      deferredFilters.gender !== 'all' ? deferredFilters.gender : parsedNatural.gender || 'all';
     const effectiveReligion =
-      filters.religion !== 'all' ? filters.religion : parsedNatural.religion || 'all';
+      deferredFilters.religion !== 'all'
+        ? deferredFilters.religion
+        : parsedNatural.religion || 'all';
     const effectiveProfession =
-      filters.professionCategory !== 'all'
-        ? filters.professionCategory
+      deferredFilters.professionCategory !== 'all'
+        ? deferredFilters.professionCategory
         : parsedNatural.professionCategory || 'all';
     const effectiveMarital =
-      filters.maritalStatus !== 'all'
-        ? filters.maritalStatus
+      deferredFilters.maritalStatus !== 'all'
+        ? deferredFilters.maritalStatus
         : parsedNatural.maritalStatus || 'all';
     const effectiveLocation =
-      filters.location !== 'all' ? filters.location : parsedNatural.location || 'all';
-    const minAge = parsedNatural.minAge ?? filters.minAge;
-    const maxAge = parsedNatural.maxAge ?? filters.maxAge;
-    const rawQuery = filters.naturalQuery.trim().toLowerCase();
+      deferredFilters.location !== 'all'
+        ? deferredFilters.location
+        : parsedNatural.location || 'all';
+    const minAge = parsedNatural.minAge ?? deferredFilters.minAge;
+    const maxAge = parsedNatural.maxAge ?? deferredFilters.maxAge;
+    const rawQuery = deferredFilters.naturalQuery.trim().toLowerCase();
 
     return profiles.filter((p) => {
       if (effectiveGender !== 'all' && p.gender !== effectiveGender) return false;
@@ -86,7 +110,7 @@ function BorbodhuAppShell() {
         return false;
       }
       if (effectiveMarital !== 'all' && p.maritalStatus !== effectiveMarital) return false;
-      if (filters.verifiedOnly && !p.isVerified) return false;
+      if (deferredFilters.verifiedOnly && !p.isVerified) return false;
 
       if (effectiveLocation !== 'all') {
         if (effectiveLocation === 'NRB') {
@@ -109,7 +133,7 @@ function BorbodhuAppShell() {
 
       return true;
     });
-  }, [profiles, filters]);
+  }, [profiles, deferredFilters]);
 
   const hasActiveFilters =
     filters.naturalQuery.trim() !== '' ||
@@ -122,44 +146,59 @@ function BorbodhuAppShell() {
     filters.maritalStatus !== 'all' ||
     filters.verifiedOnly;
 
-  const scrollToDirectory = () => {
+  const scrollToDirectory = useCallback(() => {
     const el = document.getElementById('directory-section');
     if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
-  };
+  }, []);
 
-  const handleFooterQuickFilter = (
-    type: 'bride' | 'groom' | 'muslim' | 'hindu' | 'nrb' | 'second',
-  ) => {
-    setActiveView('home');
-    const next: SearchFilters = { ...DEFAULT_FILTERS };
-    if (type === 'bride') next.gender = 'bride';
-    if (type === 'groom') next.gender = 'groom';
-    if (type === 'muslim') next.religion = 'Muslim';
-    if (type === 'hindu') next.religion = 'Hindu';
-    if (type === 'nrb') next.location = 'NRB';
-    if (type === 'second') next.maritalStatus = 'Divorced';
-    setFilters(next);
-    setTimeout(scrollToDirectory, 60);
-  };
+  const handleResetFilters = useCallback(() => {
+    setFilters(DEFAULT_FILTERS);
+  }, []);
+
+  const handleOpenBiodataMaker = useCallback(() => navigateTo('biodata-maker'), [navigateTo]);
+  const handleOpenAssisted = useCallback(() => navigateTo('assisted'), [navigateTo]);
+  const handleOpenDashboard = useCallback(() => navigateTo('dashboard'), [navigateTo]);
+  const handleOpenMembership = useCallback(() => navigateTo('membership'), [navigateTo]);
+  const handleOpenAdmin = useCallback(() => navigateTo('admin'), [navigateTo]);
+  const handleExitAdmin = useCallback(() => navigateTo('home'), [navigateTo]);
+  const handleCloseProfile = useCallback(() => setSelectedProfile(null), []);
+
+  const handleFooterQuickFilter = useCallback(
+    (type: 'bride' | 'groom' | 'muslim' | 'hindu' | 'nrb' | 'second') => {
+      setActiveView('home');
+      const next: SearchFilters = { ...DEFAULT_FILTERS };
+      if (type === 'bride') next.gender = 'bride';
+      if (type === 'groom') next.gender = 'groom';
+      if (type === 'muslim') next.religion = 'Muslim';
+      if (type === 'hindu') next.religion = 'Hindu';
+      if (type === 'nrb') next.location = 'NRB';
+      if (type === 'second') next.maritalStatus = 'Divorced';
+      setFilters(next);
+      setTimeout(scrollToDirectory, 60);
+    },
+    [scrollToDirectory],
+  );
 
   if (activeView === 'admin') {
     return (
       <>
-        <AdminPanel
-          onExitAdmin={() => navigateTo('home')}
-          onGoToMemberDashboard={() => navigateTo('dashboard')}
-        />
+        <Suspense fallback={<ViewFallback isBn={lang === 'bn'} />}>
+          <AdminPanel
+            onExitAdmin={handleExitAdmin}
+            onGoToMemberDashboard={handleOpenDashboard}
+          />
+        </Suspense>
         {toast && (
           <div
             role="status"
-            className="fixed bottom-20 lg:bottom-5 right-4 lg:right-5 z-50 max-w-md bg-[#0B1D42] text-white px-4 py-3 rounded-lg shadow-xl border border-[#FACC15]/45 flex items-center justify-between gap-4 text-sm"
+            className="fixed bottom-20 lg:bottom-5 right-4 lg:right-5 z-50 max-w-md bg-[#081A4B] text-white px-4 py-3 rounded-xl shadow-xl border border-[#FACC15]/55 flex items-center justify-between gap-4 text-sm"
           >
             <span>{toast.text}</span>
             <button
               type="button"
               onClick={clearToast}
               aria-label="Dismiss notification"
-              className="text-[#FACC15] hover:text-white cursor-pointer"
+              className="text-[#FDE047] hover:text-white cursor-pointer"
             >
               <X className="w-4 h-4" />
             </button>
@@ -170,8 +209,9 @@ function BorbodhuAppShell() {
   }
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#F6F8FC] text-[#0F172A]">
+    <div className="min-h-screen flex flex-col bg-[#F3F6FF] text-[#0B1736]">
       <Header activeView={activeView} onNavigate={navigateTo} />
+      <OfflineIndicator />
 
       <main className="flex-1">
         {activeView === 'home' && (
@@ -180,30 +220,28 @@ function BorbodhuAppShell() {
               filters={filters}
               onChangeFilters={setFilters}
               onScrollToResults={scrollToDirectory}
-              onOpenBiodataMaker={() => navigateTo('biodata-maker')}
-              onOpenAssisted={() => navigateTo('assisted')}
-              onOpenDashboard={() => navigateTo('dashboard')}
+              onOpenBiodataMaker={handleOpenBiodataMaker}
+              onOpenAssisted={handleOpenAssisted}
+              onOpenDashboard={handleOpenDashboard}
               totalMatches={filteredProfiles.length}
             />
             <ProfileDirectory
               profiles={filteredProfiles}
               onSelectProfile={setSelectedProfile}
-              onResetFilters={() => setFilters(DEFAULT_FILTERS)}
+              onResetFilters={handleResetFilters}
               hasActiveFilters={hasActiveFilters}
             />
-            <AssistedSection
-              showForm={false}
-              onGoToAssisted={() => navigateTo('assisted')}
-            />
+            <AssistedSection showForm={false} onGoToAssisted={handleOpenAssisted} />
             <MembershipPlans compact />
-            <TrustAndHelp
-              mode="trust-summary"
-              onOpenBiodataMaker={() => navigateTo('biodata-maker')}
-            />
+            <TrustAndHelp mode="trust-summary" onOpenBiodataMaker={handleOpenBiodataMaker} />
           </>
         )}
 
-        {activeView === 'biodata-maker' && <BiodataMaker />}
+        {activeView === 'biodata-maker' && (
+          <Suspense fallback={<ViewFallback isBn={lang === 'bn'} />}>
+            <BiodataMaker />
+          </Suspense>
+        )}
 
         {activeView === 'membership' && <MembershipPlans />}
 
@@ -212,22 +250,27 @@ function BorbodhuAppShell() {
         {activeView === 'help' && <TrustAndHelp mode="full-help" />}
 
         {activeView === 'dashboard' && (
-          <MemberDashboard
-            onSelectProfile={setSelectedProfile}
-            onGoToMembership={() => navigateTo('membership')}
-            onOpenAdmin={() => navigateTo('admin')}
-          />
+          <Suspense fallback={<ViewFallback isBn={lang === 'bn'} />}>
+            <MemberDashboard
+              onSelectProfile={setSelectedProfile}
+              onGoToMembership={handleOpenMembership}
+              onOpenAdmin={handleOpenAdmin}
+            />
+          </Suspense>
         )}
       </main>
 
-      <div className="pb-16 md:pb-0">
+      <div className="pb-28 md:pb-16">
         <Footer onNavigate={navigateTo} onQuickFilter={handleFooterQuickFilter} />
       </div>
 
-      {/* Mobile-Friendly App-Style Bottom Navigation Bar */}
+      {/* Compact Floating Bottom App Install Prompt */}
+      <PWAInstallBar />
+
+      {/* Mobile-Friendly App-Style Bottom Navigation Bar (Opaque for zero GPU blur lag) */}
       <nav
         aria-label="Mobile quick navigation"
-        className="md:hidden fixed bottom-0 inset-x-0 z-40 bg-[#0B1D42]/95 backdrop-blur-md border-t border-[#1E3A8A] grid grid-cols-5 h-16"
+        className="md:hidden fixed bottom-0 inset-x-0 z-40 bg-gradient-to-r from-[#081A4B] via-[#0F2D7A] to-[#081A4B] border-t border-[#3B82F6]/40 grid grid-cols-5 h-16 shadow-lg"
       >
         {(
           [
@@ -245,7 +288,7 @@ function BorbodhuAppShell() {
               type="button"
               onClick={() => navigateTo(item.id)}
               className={`flex flex-col items-center justify-center gap-0.5 text-[10px] transition-colors cursor-pointer ${
-                active ? 'text-[#FACC15] font-bold' : 'text-blue-200 font-medium'
+                active ? 'text-[#FDE047] font-bold' : 'text-blue-200 font-medium'
               }`}
             >
               <Icon className="w-5 h-5" />
@@ -264,7 +307,7 @@ function BorbodhuAppShell() {
             }
           }}
           className={`flex flex-col items-center justify-center gap-0.5 text-[10px] transition-colors cursor-pointer ${
-            activeView === 'dashboard' ? 'text-[#FACC15] font-bold' : 'text-blue-200 font-medium'
+            activeView === 'dashboard' ? 'text-[#FDE047] font-bold' : 'text-blue-200 font-medium'
           }`}
         >
           <UserCircle className="w-5 h-5" />
@@ -280,24 +323,28 @@ function BorbodhuAppShell() {
         </button>
       </nav>
 
-      <ProfileDetailModal
-        profile={selectedProfile}
-        onClose={() => setSelectedProfile(null)}
-        onGoToMembership={() => navigateTo('membership')}
-      />
+      {selectedProfile && (
+        <Suspense fallback={null}>
+          <ProfileDetailModal
+            profile={selectedProfile}
+            onClose={handleCloseProfile}
+            onGoToMembership={handleOpenMembership}
+          />
+        </Suspense>
+      )}
 
       {/* Clean Non-Intrusive Toast Notification */}
       {toast && (
         <div
           role="status"
-          className="fixed bottom-20 md:bottom-5 right-4 md:right-5 z-50 max-w-md bg-[#0B1D42] text-white px-4 py-3 rounded-lg shadow-xl border border-[#FACC15]/45 flex items-center justify-between gap-4 text-sm"
+          className="fixed bottom-32 md:bottom-20 right-4 md:right-5 z-50 max-w-md bg-[#081A4B] text-white px-4 py-3 rounded-xl shadow-xl border border-[#FACC15]/55 flex items-center justify-between gap-4 text-sm"
         >
           <span>{toast.text}</span>
           <button
             type="button"
             onClick={clearToast}
             aria-label="Dismiss notification"
-            className="text-[#FACC15] hover:text-white cursor-pointer"
+            className="text-[#FDE047] hover:text-white cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>

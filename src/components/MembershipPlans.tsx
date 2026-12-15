@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { memo, useState } from 'react';
 import { Check, CreditCard, ShieldCheck, X } from 'lucide-react';
 import { useMatrimony } from '../context/MatrimonyContext';
 import { formatMoney, MEMBERSHIP_PLANS, type PlanDefinition } from '../data/bilingual';
@@ -8,7 +8,7 @@ interface MembershipPlansProps {
   compact?: boolean;
 }
 
-export function MembershipPlans({ compact = false }: MembershipPlansProps) {
+export const MembershipPlans = memo(function MembershipPlans({ compact = false }: MembershipPlansProps) {
   const { lang, user, account, signIn, submitMembershipUpgrade } = useMatrimony();
   const [tier, setTier] = useState<'standard' | 'assisted'>('standard');
   const [selectedPlan, setSelectedPlan] = useState<PlanDefinition | null>(null);
@@ -47,7 +47,7 @@ export function MembershipPlans({ compact = false }: MembershipPlansProps) {
   };
 
   return (
-    <section className={`max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 ${compact ? 'py-14' : 'py-12'}`}>
+    <section className={`cv-auto max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 ${compact ? 'py-14' : 'py-12'}`}>
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 pb-6 border-b border-[#DCE4F0]">
         <div>
           <p className="text-xs font-semibold tracking-wide text-[#1D4ED8] mb-1">
@@ -66,14 +66,14 @@ export function MembershipPlans({ compact = false }: MembershipPlansProps) {
         </div>
 
         {/* Segmented Plan Tier Selector */}
-        <div className="flex items-center gap-1 p-1 bg-[#E8EEF7] rounded-lg self-start md:self-auto">
+        <div className="flex items-center gap-1 p-1 bg-[#E8F0FE] rounded-xl self-start md:self-auto">
           <button
             type="button"
             onClick={() => setTier('standard')}
-            className={`px-4 py-2 text-xs sm:text-sm font-medium rounded-md transition-colors whitespace-nowrap cursor-pointer ${
+            className={`px-4 py-2 text-xs sm:text-sm font-medium rounded-lg transition-colors whitespace-nowrap cursor-pointer ${
               tier === 'standard'
-                ? 'bg-[#1D4ED8] text-white font-semibold shadow-xs'
-                : 'text-[#475569] hover:text-[#0F172A]'
+                ? 'bg-gradient-to-r from-[#163B9E] to-[#2563EB] text-white font-bold shadow-sm'
+                : 'text-[#475569] hover:text-[#081A4B]'
             }`}
           >
             {lang === 'bn' ? 'স্ট্যান্ডার্ড (সেলফ-সার্ভিস)' : 'Standard (Self-Service)'}
@@ -81,10 +81,10 @@ export function MembershipPlans({ compact = false }: MembershipPlansProps) {
           <button
             type="button"
             onClick={() => setTier('assisted')}
-            className={`px-4 py-2 text-xs sm:text-sm font-medium rounded-md transition-colors whitespace-nowrap cursor-pointer ${
+            className={`px-4 py-2 text-xs sm:text-sm font-medium rounded-lg transition-colors whitespace-nowrap cursor-pointer ${
               tier === 'assisted'
-                ? 'bg-[#1D4ED8] text-white font-semibold shadow-xs'
-                : 'text-[#475569] hover:text-[#0F172A]'
+                ? 'bg-gradient-to-r from-[#163B9E] to-[#2563EB] text-white font-bold shadow-sm'
+                : 'text-[#475569] hover:text-[#081A4B]'
             }`}
           >
             {lang === 'bn' ? 'অ্যাসিস্টেড (ঘটক সেবা)' : 'Assisted (Matchmaker)'}
@@ -103,10 +103,10 @@ export function MembershipPlans({ compact = false }: MembershipPlansProps) {
           return (
             <div
               key={plan.id}
-              className={`bg-white rounded-xl p-6 flex flex-col justify-between transition-colors ${
+              className={`bg-white rounded-2xl p-6 flex flex-col justify-between transition-colors ${
                 plan.popular
-                  ? 'border-2 border-[#1D4ED8] ring-1 ring-[#FACC15]/60'
-                  : 'border border-[#DCE4F0]'
+                  ? 'border-2 border-[#2563EB] ring-2 ring-[#FACC15]/70 shadow-lg shadow-[#1D4ED8]/10'
+                  : 'border border-[#D6E2FF] hover:border-[#60A5FA] hover:shadow-md hover:shadow-[#1D4ED8]/10'
               }`}
             >
               <div>
@@ -150,14 +150,14 @@ export function MembershipPlans({ compact = false }: MembershipPlansProps) {
                 </ul>
               </div>
 
-              <div className="mt-6 pt-4 border-t border-[#E8EEF7]">
+              <div className="mt-6 pt-4 border-t border-[#E8F0FE]">
                 <button
                   type="button"
                   onClick={() => handleOpenCheckout(plan)}
-                  className={`w-full py-2.5 px-4 text-sm font-bold rounded-lg transition-colors whitespace-nowrap cursor-pointer ${
+                  className={`w-full py-2.5 px-4 text-sm font-bold rounded-xl transition-colors whitespace-nowrap cursor-pointer ${
                     plan.popular
-                      ? 'bg-[#FACC15] hover:bg-[#FDE047] text-[#0B1D42]'
-                      : 'bg-[#EFF6FF] hover:bg-[#1D4ED8] text-[#1E3A8A] hover:text-white border border-[#C7D3E6]'
+                      ? 'bg-gradient-to-r from-[#FDE047] via-[#FACC15] to-[#F59E0B] hover:from-[#FEF08A] hover:to-[#FBBF24] text-[#081A4B] shadow-md shadow-[#F59E0B]/25'
+                      : 'bg-gradient-to-r from-[#EFF6FF] to-[#DBEAFE] hover:from-[#1D4ED8] hover:to-[#2563EB] text-[#163B9E] hover:text-white border border-[#BFDBFE] hover:border-[#1D4ED8]'
                   }`}
                 >
                   {isCurrent
@@ -195,15 +195,15 @@ export function MembershipPlans({ compact = false }: MembershipPlansProps) {
         <div
           role="dialog"
           aria-modal="true"
-          className="fixed inset-0 z-50 bg-[#0B1D42]/65 backdrop-blur-[2px] flex items-center justify-center p-4"
+          className="fixed inset-0 z-50 bg-[#081A4B]/70 flex items-center justify-center p-4"
         >
-          <div className="bg-white w-full max-w-lg rounded-xl border border-[#DCE4F0] shadow-2xl overflow-hidden">
-            <div className="px-6 py-4 bg-[#0F265C] border-b border-[#1E3A8A] flex items-center justify-between">
+          <div className="bg-white w-full max-w-lg rounded-2xl border border-[#D6E2FF] shadow-2xl overflow-hidden">
+            <div className="px-6 py-4 bg-gradient-to-r from-[#081A4B] via-[#13368F] to-[#1D4ED8] border-b border-[#2563EB]/50 flex items-center justify-between">
               <div>
                 <h3 className="text-base font-bold text-white">
                   {lang === 'bn' ? selectedPlan.nameBn : selectedPlan.nameEn}
                 </h3>
-                <p className="text-xs font-mono-tabular text-[#FACC15] font-semibold">
+                <p className="text-xs font-mono-tabular text-[#FDE047] font-semibold">
                   {formatMoney(selectedPlan.priceBdt, selectedPlan.priceUsd, lang)} ·{' '}
                   {selectedPlan.durationDays} {lang === 'bn' ? 'দিন' : 'Days'}
                 </p>
@@ -302,4 +302,4 @@ export function MembershipPlans({ compact = false }: MembershipPlansProps) {
       )}
     </section>
   );
-}
+});

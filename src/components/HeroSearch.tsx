@@ -149,8 +149,8 @@ export function HeroSearch({
 
   return (
     <>
-      <section className="relative overflow-hidden bg-[#0B1D42]">
-        {/* Editorial Wedding Backdrop with Deep Royal Blue Scrim */}
+      <section className="relative overflow-hidden bg-[#081A4B]">
+        {/* Editorial Wedding Backdrop with Vibrant Royal Sapphire & Cobalt Scrim */}
         <div className="absolute inset-0">
           <img
             src={HERO_IMAGE}
@@ -159,28 +159,33 @@ export function HeroSearch({
                 ? 'ঐতিহ্যবাহী বাংলাদেশি বিবাহ অনুষ্ঠান'
                 : 'Traditional Bangladeshi wedding courtyard'
             }
+            decoding="async"
+            fetchPriority="high"
             referrerPolicy="no-referrer"
             className="w-full h-full object-cover object-center opacity-35"
           />
-          <div className="absolute inset-0 bg-gradient-to-br from-[#0B1D42]/95 via-[#142E6E]/85 to-[#0B1D42]/95" />
+          <div className="absolute inset-0 bg-gradient-to-br from-[#081A4B]/95 via-[#13368F]/85 to-[#1D4ED8]/80" />
+          <div className="absolute inset-0 bg-[radial-gradient(circle_at_88%_12%,rgba(250,204,21,0.16),transparent_42%),radial-gradient(circle_at_12%_88%,rgba(56,189,248,0.14),transparent_45%)] pointer-events-none" />
         </div>
 
         <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-5 pb-9 lg:pt-8 lg:pb-11">
           {/* Compact Top Utility Strip: Brand Trust + Language Switch */}
           <div className="flex items-center justify-between gap-3 pb-4 border-b border-white/15 text-xs text-blue-100">
-            <span className="text-[#FACC15] font-semibold truncate">
+            <span className="text-[#FDE047] font-semibold truncate">
               {isBn
                 ? '১০০% ফ্রি রেজিস্ট্রেশন · বিশ্বস্ত বাংলাদেশি বিবাহ মাধ্যম'
                 : '100% Free Registration · Trusted Bangladeshi Matrimony'}
             </span>
 
-            <div className="flex items-center gap-1 p-0.5 bg-white/10 rounded-lg shrink-0">
-              <Globe className="w-3.5 h-3.5 text-[#FACC15] ml-1.5 mr-0.5" aria-hidden="true" />
+            <div className="flex items-center gap-1 p-0.5 bg-white/12 rounded-lg shrink-0 border border-white/15">
+              <Globe className="w-3.5 h-3.5 text-[#FDE047] ml-1.5 mr-0.5" aria-hidden="true" />
               <button
                 type="button"
                 onClick={() => setLang('bn')}
                 className={`px-2.5 py-1 text-xs font-semibold rounded-md transition-colors cursor-pointer ${
-                  isBn ? 'bg-[#FACC15] text-[#0B1D42]' : 'text-blue-100 hover:text-white'
+                  isBn
+                    ? 'bg-gradient-to-r from-[#FDE047] to-[#F59E0B] text-[#081A4B]'
+                    : 'text-blue-100 hover:text-white'
                 }`}
               >
                 বাংলা
@@ -189,7 +194,9 @@ export function HeroSearch({
                 type="button"
                 onClick={() => setLang('en')}
                 className={`px-2.5 py-1 text-xs font-semibold rounded-md transition-colors cursor-pointer ${
-                  !isBn ? 'bg-[#FACC15] text-[#0B1D42]' : 'text-blue-100 hover:text-white'
+                  !isBn
+                    ? 'bg-gradient-to-r from-[#FDE047] to-[#F59E0B] text-[#081A4B]'
+                    : 'text-blue-100 hover:text-white'
                 }`}
               >
                 EN
@@ -204,12 +211,17 @@ export function HeroSearch({
               <h1 className="text-2xl sm:text-3xl lg:text-[40px] font-bold text-white leading-[1.2] tracking-tight">
                 {isBn ? (
                   <>
-                    <span className="text-[#FACC15]">ফ্রি রেজিস্ট্রেশনে</span> খুঁজুন আপনার উপযুক্ত জীবনসঙ্গী
+                    <span className="bg-gradient-to-r from-[#FEF08A] via-[#FACC15] to-[#F59E0B] bg-clip-text text-transparent">
+                      ফ্রি রেজিস্ট্রেশনে
+                    </span>{' '}
+                    খুঁজুন আপনার উপযুক্ত জীবনসঙ্গী
                   </>
                 ) : (
                   <>
                     Find Your Life Partner with{' '}
-                    <span className="text-[#FACC15]">Free Registration</span>
+                    <span className="bg-gradient-to-r from-[#FEF08A] via-[#FACC15] to-[#F59E0B] bg-clip-text text-transparent">
+                      Free Registration
+                    </span>
                   </>
                 )}
               </h1>
@@ -239,7 +251,7 @@ export function HeroSearch({
               {/* Compact Partner Search Box */}
               <form
                 onSubmit={handleNaturalSubmit}
-                className="bg-white/10 backdrop-blur-md border border-white/20 rounded-2xl p-3 sm:p-3.5 space-y-2.5"
+                className="bg-[#0B2266]/85 border border-white/20 rounded-2xl p-3 sm:p-3.5 space-y-2.5"
               >
                 <div className="flex flex-col sm:flex-row gap-2">
                   <div className="relative flex-1">
@@ -264,7 +276,7 @@ export function HeroSearch({
                   </div>
                   <button
                     type="submit"
-                    className="min-h-[44px] px-5 py-2 text-sm font-bold text-[#0B1D42] bg-[#FACC15] hover:bg-[#FDE047] rounded-xl transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                    className="min-h-[44px] px-5 py-2 text-sm font-bold text-[#081A4B] bg-gradient-to-r from-[#FDE047] via-[#FACC15] to-[#F59E0B] hover:from-[#FEF08A] hover:to-[#FBBF24] rounded-xl shadow-md shadow-[#F59E0B]/25 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                   >
                     {isBn ? 'সঙ্গী খুঁজুন' : 'Search'}
                   </button>
@@ -422,16 +434,16 @@ export function HeroSearch({
 
             {/* Right Column: Compact Front-and-Center Free Registration / Login Form Card */}
             <div className="lg:col-span-5">
-              <div className="bg-white rounded-2xl p-4 sm:p-5 shadow-2xl border-t-4 border-t-[#FACC15]">
+              <div className="bg-white rounded-2xl p-4 sm:p-5 shadow-2xl shadow-[#081A4B]/35 border-t-4 border-t-[#FACC15] ring-1 ring-white/40">
                 {/* Segmented Register / Login Tabs */}
-                <div className="grid grid-cols-2 gap-1 p-1 bg-[#E8EEF7] rounded-xl mb-4">
+                <div className="grid grid-cols-2 gap-1 p-1 bg-[#E8F0FE] rounded-xl mb-4">
                   <button
                     type="button"
                     onClick={() => setAuthTab('register')}
                     className={`min-h-[42px] px-3 rounded-lg text-xs sm:text-sm font-bold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
                       authTab === 'register'
-                        ? 'bg-[#1D4ED8] text-white shadow-xs'
-                        : 'text-[#475569] hover:text-[#0F172A]'
+                        ? 'bg-gradient-to-r from-[#1D4ED8] to-[#2563EB] text-white shadow-sm'
+                        : 'text-[#334155] hover:text-[#081A4B]'
                     }`}
                   >
                     <UserPlus className="w-4 h-4" />
@@ -442,8 +454,8 @@ export function HeroSearch({
                     onClick={() => setAuthTab('login')}
                     className={`min-h-[42px] px-3 rounded-lg text-xs sm:text-sm font-bold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
                       authTab === 'login'
-                        ? 'bg-[#1D4ED8] text-white shadow-xs'
-                        : 'text-[#475569] hover:text-[#0F172A]'
+                        ? 'bg-gradient-to-r from-[#1D4ED8] to-[#2563EB] text-white shadow-sm'
+                        : 'text-[#334155] hover:text-[#081A4B]'
                     }`}
                   >
                     <LogIn className="w-4 h-4" />
@@ -556,7 +568,7 @@ export function HeroSearch({
                     <button
                       type="submit"
                       disabled={submittingAuth}
-                      className="w-full min-h-[48px] px-4 py-3 text-sm font-bold text-[#0B1D42] bg-[#FACC15] hover:bg-[#FDE047] rounded-xl inline-flex items-center justify-center gap-2 transition-colors shadow-sm cursor-pointer"
+                      className="w-full min-h-[48px] px-4 py-3 text-sm font-extrabold text-[#081A4B] bg-gradient-to-r from-[#FDE047] via-[#FACC15] to-[#F59E0B] hover:from-[#FEF08A] hover:to-[#FBBF24] rounded-xl inline-flex items-center justify-center gap-2 transition-colors shadow-md shadow-[#F59E0B]/25 cursor-pointer"
                     >
                       <span>
                         {submittingAuth
@@ -573,7 +585,7 @@ export function HeroSearch({
                 ) : (
                   <div className="space-y-4 py-2">
                     <div>
-                      <h2 className="text-base font-bold text-[#0F172A]">
+                      <h2 className="text-base font-bold text-[#081A4B]">
                         {user
                           ? isBn
                             ? `স্বাগতম, ${user.displayName || 'সদস্য'}`
@@ -597,9 +609,9 @@ export function HeroSearch({
                       type="button"
                       disabled={submittingAuth}
                       onClick={() => void handleQuickLogin()}
-                      className="w-full min-h-[48px] px-4 py-3 text-sm font-bold text-white bg-[#1D4ED8] hover:bg-[#1E40AF] rounded-xl inline-flex items-center justify-center gap-2 transition-colors cursor-pointer"
+                      className="w-full min-h-[48px] px-4 py-3 text-sm font-bold text-white bg-gradient-to-r from-[#163B9E] to-[#2563EB] hover:from-[#1E40AF] hover:to-[#1D4ED8] rounded-xl inline-flex items-center justify-center gap-2 shadow-md shadow-[#1D4ED8]/25 transition-colors cursor-pointer"
                     >
-                      <LogIn className="w-4 h-4 text-[#FACC15]" />
+                      <LogIn className="w-4 h-4 text-[#FDE047]" />
                       {user
                         ? isBn
                           ? 'আমার ড্যাশবোর্ডে যান'
@@ -628,23 +640,23 @@ export function HeroSearch({
       </section>
 
       {/* Mobile-Friendly App-Style Quick Action Tiles + Horizontal Swipeable Categories */}
-      <section className="bg-white border-b border-[#DCE4F0]">
+      <section className="bg-white border-b border-[#D6E2FF]">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-5 space-y-4">
           {/* 4 Tactile Quick-Action Tiles (2x2 on Mobile, 4-col on Desktop) */}
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
             <button
               type="button"
               onClick={() => applyShortcut({ gender: 'bride' })}
-              className="min-h-[68px] p-3.5 rounded-2xl bg-[#F6F8FC] hover:bg-[#EFF6FF] border border-[#DCE4F0] flex items-center gap-3 text-left transition-colors cursor-pointer"
+              className="min-h-[68px] p-3.5 rounded-2xl bg-[#F4F8FF] hover:bg-[#EBF3FF] border border-[#D6E2FF] hover:border-[#60A5FA] hover:shadow-md hover:shadow-[#1D4ED8]/10 flex items-center gap-3 text-left transition-colors cursor-pointer"
             >
-              <div className="w-10 h-10 rounded-xl bg-[#1D4ED8] text-white flex items-center justify-center shrink-0">
+              <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-[#2563EB] to-[#1E40AF] text-white flex items-center justify-center shrink-0 shadow-sm">
                 <Users className="w-5 h-5" />
               </div>
               <div className="min-w-0">
-                <p className="text-sm font-bold text-[#0F172A] truncate">
+                <p className="text-sm font-bold text-[#081A4B] truncate">
                   {isBn ? 'পাত্রী খুঁজুন' : 'Find Brides'}
                 </p>
-                <p className="text-[11px] text-[#64748B] truncate">
+                <p className="text-[11px] text-[#475569] truncate">
                   {isBn ? 'যাচাইকৃত পাত্রীর বায়োডাটা' : 'Verified bride profiles'}
                 </p>
               </div>
@@ -653,16 +665,16 @@ export function HeroSearch({
             <button
               type="button"
               onClick={() => applyShortcut({ gender: 'groom' })}
-              className="min-h-[68px] p-3.5 rounded-2xl bg-[#F6F8FC] hover:bg-[#FEF9C3]/60 border border-[#DCE4F0] flex items-center gap-3 text-left transition-colors cursor-pointer"
+              className="min-h-[68px] p-3.5 rounded-2xl bg-[#FFFBEB] hover:bg-[#FEF3C7] border border-[#FDE68A] hover:border-[#F59E0B] hover:shadow-md hover:shadow-[#F59E0B]/15 flex items-center gap-3 text-left transition-colors cursor-pointer"
             >
-              <div className="w-10 h-10 rounded-xl bg-[#FACC15] text-[#0B1D42] flex items-center justify-center shrink-0">
+              <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-[#FACC15] to-[#D97706] text-[#081A4B] flex items-center justify-center shrink-0 shadow-sm">
                 <Users className="w-5 h-5" />
               </div>
               <div className="min-w-0">
-                <p className="text-sm font-bold text-[#0F172A] truncate">
+                <p className="text-sm font-bold text-[#081A4B] truncate">
                   {isBn ? 'পাত্র খুঁজুন' : 'Find Grooms'}
                 </p>
-                <p className="text-[11px] text-[#64748B] truncate">
+                <p className="text-[11px] text-[#475569] truncate">
                   {isBn ? 'প্রতিষ্ঠিত পাত্রের বায়োডাটা' : 'Established groom profiles'}
                 </p>
               </div>
@@ -671,16 +683,16 @@ export function HeroSearch({
             <button
               type="button"
               onClick={onOpenBiodataMaker}
-              className="min-h-[68px] p-3.5 rounded-2xl bg-[#F6F8FC] hover:bg-[#EFF6FF] border border-[#DCE4F0] flex items-center gap-3 text-left transition-colors cursor-pointer"
+              className="min-h-[68px] p-3.5 rounded-2xl bg-[#F4F8FF] hover:bg-[#EBF3FF] border border-[#D6E2FF] hover:border-[#60A5FA] hover:shadow-md hover:shadow-[#1D4ED8]/10 flex items-center gap-3 text-left transition-colors cursor-pointer"
             >
-              <div className="w-10 h-10 rounded-xl bg-[#0F265C] text-[#FACC15] flex items-center justify-center shrink-0">
+              <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-[#0EA5E9] to-[#1D4ED8] text-white flex items-center justify-center shrink-0 shadow-sm">
                 <FileText className="w-5 h-5" />
               </div>
               <div className="min-w-0">
-                <p className="text-sm font-bold text-[#0F172A] truncate">
+                <p className="text-sm font-bold text-[#081A4B] truncate">
                   {isBn ? 'ফ্রি বায়োডাটা' : 'Biodata Maker'}
                 </p>
-                <p className="text-[11px] text-[#64748B] truncate">
+                <p className="text-[11px] text-[#475569] truncate">
                   {isBn ? 'PDF ও Word ডাউনলোড' : 'Instant PDF & Word'}
                 </p>
               </div>
@@ -689,16 +701,16 @@ export function HeroSearch({
             <button
               type="button"
               onClick={onOpenAssisted}
-              className="min-h-[68px] p-3.5 rounded-2xl bg-[#F6F8FC] hover:bg-[#FEF9C3]/60 border border-[#DCE4F0] flex items-center gap-3 text-left transition-colors cursor-pointer"
+              className="min-h-[68px] p-3.5 rounded-2xl bg-[#FFFBEB] hover:bg-[#FEF3C7] border border-[#FDE68A] hover:border-[#F59E0B] hover:shadow-md hover:shadow-[#F59E0B]/15 flex items-center gap-3 text-left transition-colors cursor-pointer"
             >
-              <div className="w-10 h-10 rounded-xl bg-[#FEF08A] text-[#0B1D42] flex items-center justify-center shrink-0">
+              <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-[#0A1E5E] to-[#1D4ED8] text-[#FDE047] flex items-center justify-center shrink-0 shadow-sm">
                 <Handshake className="w-5 h-5" />
               </div>
               <div className="min-w-0">
-                <p className="text-sm font-bold text-[#0F172A] truncate">
+                <p className="text-sm font-bold text-[#081A4B] truncate">
                   {isBn ? 'ঘটক সেবা' : 'Assisted Match'}
                 </p>
-                <p className="text-[11px] text-[#64748B] truncate">
+                <p className="text-[11px] text-[#475569] truncate">
                   {isBn ? 'অভিজ্ঞ ম্যাচমেকার সহায়তা' : 'Dedicated matchmaker'}
                 </p>
               </div>
@@ -707,7 +719,7 @@ export function HeroSearch({
 
           {/* Horizontal Swipeable Category Bar (Touch-Optimized for Mobile) */}
           <div className="flex items-center gap-2 overflow-x-auto pb-1">
-            <span className="text-xs font-semibold text-[#64748B] whitespace-nowrap shrink-0">
+            <span className="text-xs font-bold text-[#163B9E] whitespace-nowrap shrink-0">
               {isBn ? 'দ্রুত বাছাই:' : 'Quick:'}
             </span>
             {shortcuts.map((item) => (
@@ -715,7 +727,7 @@ export function HeroSearch({
                 key={item.labelEn}
                 type="button"
                 onClick={() => applyShortcut(item.patch)}
-                className="min-h-[38px] px-3.5 py-1.5 text-xs font-semibold text-[#1E3A8A] bg-[#EFF6FF] hover:bg-[#FACC15] hover:text-[#0B1D42] rounded-xl transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                className="min-h-[38px] px-3.5 py-1.5 text-xs font-semibold text-[#163B9E] bg-[#EFF6FF] border border-[#BFDBFE]/80 hover:bg-gradient-to-r hover:from-[#FDE047] hover:to-[#FACC15] hover:border-[#F59E0B] hover:text-[#081A4B] rounded-xl transition-colors whitespace-nowrap shrink-0 cursor-pointer"
               >
                 {isBn ? item.labelBn : item.labelEn}
               </button>

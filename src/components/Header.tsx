@@ -44,13 +44,13 @@ export function Header({ activeView, onNavigate }: HeaderProps) {
   };
 
   return (
-    <header className="sticky top-0 z-40 bg-[#0F265C]/95 backdrop-blur-sm border-b border-[#1E3A8A]">
+    <header className="sticky top-0 z-40 bg-gradient-to-r from-[#081A4B] via-[#0F2D7A] to-[#163B9E] border-b border-[#3B82F6]/35 shadow-md shadow-[#081A4B]/20">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-8">
         {/* Zone 1: Single text element brand wordmark */}
         <button
           type="button"
           onClick={() => handleNav('home')}
-          className="font-display text-2xl font-bold tracking-tight text-[#FACC15] whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FACC15] rounded"
+          className="font-display text-2xl font-bold tracking-tight bg-gradient-to-r from-[#FEF08A] via-[#FACC15] to-[#F59E0B] bg-clip-text text-transparent whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FACC15] rounded"
         >
           bdlifepartner
         </button>
@@ -66,8 +66,8 @@ export function Header({ activeView, onNavigate }: HeaderProps) {
                 onClick={() => handleNav(item.id)}
                 className={`py-1 transition-colors whitespace-nowrap shrink-0 cursor-pointer border-b-2 ${
                   isActive
-                    ? 'text-[#FACC15] border-[#FACC15] font-semibold'
-                    : 'border-transparent hover:text-white hover:border-blue-300/60'
+                    ? 'text-[#FDE047] border-[#FACC15] font-semibold'
+                    : 'border-transparent hover:text-white hover:border-[#FACC15]/60'
                 }`}
               >
                 {lang === 'bn' ? item.labelBn : item.labelEn}
@@ -81,7 +81,7 @@ export function Header({ activeView, onNavigate }: HeaderProps) {
           <button
             type="button"
             onClick={handlePrimaryAction}
-            className="px-4 py-2 text-sm font-bold text-[#0B1D42] bg-[#FACC15] hover:bg-[#FDE047] rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-offset-[#0F265C] focus-visible:ring-[#FACC15]"
+            className="px-4 py-2 text-sm font-bold text-[#081A4B] bg-gradient-to-r from-[#FDE047] via-[#FACC15] to-[#F59E0B] hover:from-[#FEF08A] hover:to-[#FBBF24] rounded-lg shadow-sm shadow-[#F59E0B]/30 transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-offset-[#0F2D7A] focus-visible:ring-[#FACC15]"
           >
             {user
               ? lang === 'bn'
@@ -96,7 +96,7 @@ export function Header({ activeView, onNavigate }: HeaderProps) {
             type="button"
             onClick={() => setMobileOpen((o) => !o)}
             aria-label={mobileOpen ? 'Close menu' : 'Open menu'}
-            className="md:hidden p-2 text-white hover:bg-[#1E3A8A] rounded-lg transition-colors"
+            className="md:hidden p-2 text-white hover:bg-white/15 rounded-lg transition-colors"
           >
             {mobileOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
           </button>
@@ -105,7 +105,7 @@ export function Header({ activeView, onNavigate }: HeaderProps) {
 
       {/* Mobile navigation drawer */}
       {mobileOpen && (
-        <div className="md:hidden bg-[#0F265C] border-b border-[#1E3A8A] px-4 py-3 space-y-1">
+        <div className="md:hidden bg-[#0A1E5E] border-b border-[#2563EB]/40 px-4 py-3 space-y-1">
           {navItems.map((item) => (
             <button
               key={item.id}
@@ -113,8 +113,8 @@ export function Header({ activeView, onNavigate }: HeaderProps) {
               onClick={() => handleNav(item.id)}
               className={`block w-full text-left px-3 py-2.5 rounded-lg text-sm font-medium ${
                 activeView === item.id
-                  ? 'bg-[#1E3A8A] text-[#FACC15] font-semibold'
-                  : 'text-blue-100 hover:bg-[#173373]'
+                  ? 'bg-[#1D4ED8] text-[#FDE047] font-semibold'
+                  : 'text-blue-100 hover:bg-white/10'
               }`}
             >
               {lang === 'bn' ? item.labelBn : item.labelEn}
@@ -124,7 +124,7 @@ export function Header({ activeView, onNavigate }: HeaderProps) {
             <button
               type="button"
               onClick={() => handleNav('admin')}
-              className="block w-full text-left px-3 py-2.5 rounded-lg text-sm font-bold bg-[#FACC15] text-[#0B1D42]"
+              className="block w-full text-left px-3 py-2.5 rounded-lg text-sm font-bold bg-gradient-to-r from-[#FDE047] to-[#F59E0B] text-[#081A4B]"
             >
               {lang === 'bn' ? 'এডমিন প্যানেল' : 'Admin Panel'}
             </button>

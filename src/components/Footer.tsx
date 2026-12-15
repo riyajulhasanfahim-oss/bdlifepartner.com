@@ -1,3 +1,4 @@
+import { memo } from 'react';
 import { useMatrimony } from '../context/MatrimonyContext';
 import type { AppView } from './Header';
 
@@ -6,15 +7,15 @@ interface FooterProps {
   onQuickFilter: (type: 'bride' | 'groom' | 'muslim' | 'hindu' | 'nrb' | 'second') => void;
 }
 
-export function Footer({ onNavigate, onQuickFilter }: FooterProps) {
+export const Footer = memo(function Footer({ onNavigate, onQuickFilter }: FooterProps) {
   const { lang, setLang } = useMatrimony();
 
   return (
-    <footer className="bg-[#0B1D42] text-blue-100/80 border-t-4 border-t-[#FACC15]">
+    <footer className="cv-auto bg-gradient-to-b from-[#0A1E5E] to-[#061238] text-blue-100/85 border-t-4 border-t-[#FACC15]">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-8 pb-10 border-b border-white/10">
+        <div className="grid grid-cols-1 md:grid-cols-4 gap-8 pb-10 border-b border-white/15">
           <div className="md:col-span-2 space-y-3">
-            <p className="font-display text-2xl font-bold text-[#FACC15]">
+            <p className="font-display text-2xl font-bold bg-gradient-to-r from-[#FEF08A] via-[#FACC15] to-[#F59E0B] bg-clip-text text-transparent inline-block">
               bdlifepartner
             </p>
             <p className="text-sm text-blue-100/75 max-w-md leading-relaxed">
@@ -180,4 +181,4 @@ export function Footer({ onNavigate, onQuickFilter }: FooterProps) {
       </div>
     </footer>
   );
-}
+});

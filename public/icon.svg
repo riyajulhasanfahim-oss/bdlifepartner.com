@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0A1E5E"/>
+      <stop offset="55%" stop-color="#1D4ED8"/>
+      <stop offset="100%" stop-color="#1E3A8A"/>
+    </linearGradient>
+    <linearGradient id="gold" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FEF08A"/>
+      <stop offset="50%" stop-color="#FACC15"/>
+      <stop offset="100%" stop-color="#F59E0B"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="url(#bg)"/>
+  <circle cx="256" cy="256" r="196" fill="none" stroke="url(#gold)" stroke-width="10" stroke-opacity="0.3"/>
+  <!-- Interlocking Wedding Rings -->
+  <circle cx="206" cy="236" r="76" fill="none" stroke="url(#gold)" stroke-width="24"/>
+  <circle cx="306" cy="236" r="76" fill="none" stroke="url(#gold)" stroke-width="24"/>
+  <!-- Subtle Heart Crest at Top Center -->
+  <path d="M256 154c-12-22-46-18-46 8 0 22 46 52 46 52s46-30 46-52c0-26-34-30-46-8z" fill="url(#gold)"/>
+  <!-- Clean Brand Mark -->
+  <text x="256" y="392" text-anchor="middle" font-family="Georgia, serif" font-weight="700" font-size="64" letter-spacing="4" fill="#FEF08A">BD</text>
+</svg>

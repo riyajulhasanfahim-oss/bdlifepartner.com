@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { memo, useState } from 'react';
 import { ChevronDown, Mail, MapPin, Phone } from 'lucide-react';
 import { useMatrimony } from '../context/MatrimonyContext';
 import { FAQ_ITEMS } from '../data/bilingual';
@@ -8,7 +8,7 @@ interface TrustAndHelpProps {
   onOpenBiodataMaker?: () => void;
 }
 
-export function TrustAndHelp({ mode, onOpenBiodataMaker }: TrustAndHelpProps) {
+export const TrustAndHelp = memo(function TrustAndHelp({ mode, onOpenBiodataMaker }: TrustAndHelpProps) {
   const { lang } = useMatrimony();
   const [openFaq, setOpenFaq] = useState<number | null>(0);
 
@@ -52,7 +52,7 @@ export function TrustAndHelp({ mode, onOpenBiodataMaker }: TrustAndHelpProps) {
   ];
 
   return (
-    <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-14 space-y-16">
+    <section className="cv-auto max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-14 space-y-16">
       {/* Why Families Choose Borbodhu — Clean 2x2 Editorial Grid */}
       <div>
         <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 pb-6 border-b border-[#DCE4F0]">
@@ -180,4 +180,4 @@ export function TrustAndHelp({ mode, onOpenBiodataMaker }: TrustAndHelpProps) {
       </div>
     </section>
   );
-}
+});
