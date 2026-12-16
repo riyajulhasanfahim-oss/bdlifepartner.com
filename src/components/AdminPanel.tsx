@@ -240,15 +240,15 @@ export function AdminPanel({ onExitAdmin, onGoToMemberDashboard }: AdminPanelPro
           </h1>
           <p className="mt-2 text-sm text-[#475569] leading-relaxed">
             {isBn
-              ? 'বায়োডাটা ভেরিফিকেশন, পেমেন্ট অনুমোদন এবং ঘটক সেবা পরিচালনা করতে অনুমোদিত Google এডমিন অ্যাকাউন্ট দিয়ে সাইন ইন করুন।'
-              : 'Sign in with your authorized Google admin account to manage profiles, payments, credits, and safety reports.'}
+              ? 'বায়োডাটা ভেরিফিকেশন, পেমেন্ট অনুমোদন এবং ঘটক সেবা পরিচালনা করতে অনুমোদিত এডমিন অ্যাকাউন্ট দিয়ে সাইন ইন করুন।'
+              : 'Sign in with your authorized admin account to manage profiles, payments, credits, and safety reports.'}
           </p>
           <button
             type="button"
-            onClick={() => void signIn()}
+            onClick={() => void signIn('login')}
             className="mt-6 w-full min-h-[48px] px-5 py-3 text-sm font-bold text-[#0B1D42] bg-[#FACC15] hover:bg-[#FDE047] rounded-xl transition-colors cursor-pointer"
           >
-            {isBn ? 'Google দিয়ে এডমিন সাইন ইন' : 'Sign In with Google'}
+            {isBn ? 'এডমিন সাইন ইন পেজে যান' : 'Go to Admin Sign In'}
           </button>
           <button
             type="button"

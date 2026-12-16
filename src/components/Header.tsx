@@ -9,6 +9,7 @@ export type AppView =
   | 'assisted'
   | 'help'
   | 'dashboard'
+  | 'auth'
   | 'admin';
 
 interface HeaderProps {
@@ -33,7 +34,7 @@ export function Header({ activeView, onNavigate }: HeaderProps) {
     if (user) {
       onNavigate('dashboard');
     } else {
-      void signIn();
+      void signIn('login');
     }
   };
 

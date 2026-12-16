@@ -18,12 +18,16 @@ import {
   auth,
   db,
   handleFirestoreError,
+  normalizeAuthIdentifier,
   OperationType,
+  registerWithEmailPassword,
+  sendFirebasePasswordReset,
+  signInWithEmailPassword,
   signInWithGoogle,
   signOutUser,
 } from '../lib/firebase';
 import { SAMPLE_PRIVATE_CONTACTS, SAMPLE_PROFILES } from '../data/sampleProfiles';
-import { MEMBERSHIP_PLANS } from '../data/bilingual';
+import { BANGLADESH_DISTRICTS_DIVISIONS, MEMBERSHIP_PLANS } from '../data/bilingual';
 import {
   FIELD_LIMITS,
   sanitizeText,
@@ -74,6 +78,24 @@ export interface ProfileFormPayload {
   permanentAddress: string;
 }
 
+export interface RegisterAccountPayload {
+  fullName: string;
+  phone: string;
+  email?: string;
+  password: string;
+  managedBy: PublicProfile['managedBy'];
+  gender: PublicProfile['gender'];
+  age: number;
+  religion: PublicProfile['religion'];
+  homeDistrict: string;
+  currentCity: string;
+  education: string;
+  profession: string;
+  professionCategory: PublicProfile['professionCategory'];
+  guardianName: string;
+  guardianRelation: string;
+}
+
 interface MatrimonyContextValue {
   lang: Language;
   setLang: (lang: Language) => void;
@@ -95,7 +117,19 @@ interface MatrimonyContextValue {
   toast: { type: 'success' | 'error' | 'info'; text: string } | null;
   showToast: (type: 'success' | 'error' | 'info', text: string) => void;
   clearToast: () => void;
-  signIn: () => Promise<void>;
+  /** Navigates to the dedicated Login / Registration page (never directly triggers Google popup) */
+  signIn: (mode?: 'login' | 'register') => Promise<void>;
+  registerAuthNavigator: (fn: (mode: 'login' | 'register') => void) => void;
+  /** Triggered ONLY from the explicit Google button inside AuthPage */
+  signInWithGoogleAccount: () => Promise<boolean>;
+  signInWithCredentials: (
+    identifier: string,
+    password: string,
+  ) => Promise<{ ok: boolean; error?: string }>;
+  registerWithCredentials: (
+    payload: RegisterAccountPayload,
+  ) => Promise<{ ok: boolean; error?: string }>;
+  requestPasswordReset: (email: string) => Promise<{ ok: boolean; error?: string }>;
   signOut: () => Promise<void>;
   saveMyProfile: (payload: ProfileFormPayload) => Promise<void>;
   toggleShortlist: (profile: PublicProfile) => Promise<void>;
@@ -128,10 +162,53 @@ function makeRandomId(prefix: string): string {
   return `${prefix}_${Date.now()}_${rand}`;
 }
 
+function formatFirebaseAuthError(error: unknown, lang: Language): string {
+  const code =
+    typeof error === 'object' && error !== null && 'code' in error
+      ? String((error as { code?: string }).code || '')
+      : '';
+  const msg = error instanceof Error ? error.message : String(error);
+  const isBn = lang === 'bn';
+
+  if (code.includes('email-already-in-use') || msg.includes('email-already-in-use')) {
+    return isBn
+      ? 'এই মোবাইল নম্বর বা ইমেইল দিয়ে ইতিমধ্যেই অ্যাকাউন্ট তৈরি করা আছে। অনুগ্রহ করে সাইন ইন করুন।'
+      : 'An account already exists with this mobile number or email. Please sign in instead.';
+  }
+  if (
+    code.includes('invalid-credential') ||
+    code.includes('wrong-password') ||
+    code.includes('user-not-found')
+  ) {
+    return isBn
+      ? 'মোবাইল নম্বর/ইমেইল অথবা পাসওয়ার্ড সঠিক নয়। আবার চেষ্টা করুন।'
+      : 'Invalid mobile/email or password. Please check and try again.';
+  }
+  if (code.includes('weak-password')) {
+    return isBn
+      ? 'পাসওয়ার্ড কমপক্ষে ৬ অক্ষরের হতে হবে।'
+      : 'Password must be at least 6 characters long.';
+  }
+  if (code.includes('operation-not-allowed') || msg.includes('operation-not-allowed')) {
+    return isBn
+      ? 'Firebase Console থেকে Email/Password লগইন এখনো চালু করা হয়নি। Firebase Console → Authentication → Sign-in method থেকে Email/Password চালু করুন, অথবা Google-এর ব্যবহার চালিয়ে যান।'
+      : 'Email/Password sign-in is not yet enabled in Firebase Console (Authentication → Sign-in method). Enable it there or continue with Google.';
+  }
+  if (code.includes('too-many-requests')) {
+    return isBn
+      ? 'অনেকবার ভুল চেষ্টা করা হয়েছে। কিছুক্ষণ পর আবার চেষ্টা করুন।'
+      : 'Too many failed attempts. Please wait a moment and try again.';
+  }
+  return isBn
+    ? 'লগইন বা রেজিস্ট্রেশন সম্পন্ন করা যায়নি। তথ্য যাচাই করে আবার চেষ্টা করুন।'
+    : msg || 'Authentication failed. Please try again.';
+}
+
 export function MatrimonyProvider({ children }: { children: React.ReactNode }) {
   const [lang, setLangState] = useState<Language>('bn');
   const langRef = useRef<Language>('bn');
   langRef.current = lang;
+  const authNavigatorRef = useRef<((mode: 'login' | 'register') => void) | null>(null);
   const [user, setUser] = useState<User | null>(null);
   const [authReady, setAuthReady] = useState(false);
   const [isAdmin, setIsAdmin] = useState(false);
@@ -358,20 +435,184 @@ export function MatrimonyProvider({ children }: { children: React.ReactNode }) {
     [user, account],
   );
 
-  const signIn = useCallback(async () => {
+  const registerAuthNavigator = useCallback((fn: (mode: 'login' | 'register') => void) => {
+    authNavigatorRef.current = fn;
+  }, []);
+
+  // Any generic login trigger across the site routes to the dedicated AuthPage
+  const signIn = useCallback(async (mode: 'login' | 'register' = 'login') => {
+    if (authNavigatorRef.current) {
+      authNavigatorRef.current(mode);
+    }
+  }, []);
+
+  // Invoked ONLY by the explicit "Continue with Google" button inside AuthPage
+  const signInWithGoogleAccount = useCallback(async (): Promise<boolean> => {
     try {
       await signInWithGoogle();
       showToast(
         'success',
-        lang === 'bn' ? 'সফলভাবে সাইন ইন সম্পন্ন হয়েছে।' : 'Signed in successfully.',
+        lang === 'bn' ? 'সফলভাবে Google সাইন ইন সম্পন্ন হয়েছে।' : 'Signed in with Google successfully.',
       );
+      return true;
     } catch (error) {
       const msg = error instanceof Error ? error.message : 'Sign-in cancelled';
       if (!msg.includes('popup-closed-by-user')) {
-        showToast('error', msg);
+        showToast('error', formatFirebaseAuthError(error, lang));
       }
+      return false;
     }
   }, [lang, showToast]);
+
+  const signInWithCredentials = useCallback(
+    async (identifier: string, password: string): Promise<{ ok: boolean; error?: string }> => {
+      const authEmail = normalizeAuthIdentifier(identifier);
+      if (!authEmail) {
+        return {
+          ok: false,
+          error:
+            lang === 'bn'
+              ? 'অনুগ্রহ করে সঠিক মোবাইল নম্বর (যেমন 017XXXXXXXX) অথবা বৈধ ইমেইল লিখুন।'
+              : 'Please enter a valid mobile number or email address.',
+        };
+      }
+      try {
+        await signInWithEmailPassword(authEmail, password);
+        showToast(
+          'success',
+          lang === 'bn' ? 'সফলভাবে সাইন ইন সম্পন্ন হয়েছে।' : 'Signed in successfully.',
+        );
+        return { ok: true };
+      } catch (error) {
+        return { ok: false, error: formatFirebaseAuthError(error, lang) };
+      }
+    },
+    [lang, showToast],
+  );
+
+  const registerWithCredentials = useCallback(
+    async (payload: RegisterAccountPayload): Promise<{ ok: boolean; error?: string }> => {
+      const primaryIdentifier = payload.email?.trim() || payload.phone.trim();
+      const authEmail = normalizeAuthIdentifier(primaryIdentifier);
+      if (!authEmail) {
+        return {
+          ok: false,
+          error:
+            lang === 'bn'
+              ? 'অনুগ্রহ করে সঠিক মোবাইল নম্বর বা ইমেইল দিন।'
+              : 'Please enter a valid mobile number or email.',
+        };
+      }
+
+      try {
+        const cred = await registerWithEmailPassword(authEmail, payload.password, payload.fullName);
+        const uid = cred.user.uid;
+        const profileId = `prof_${uid.slice(0, 14)}`;
+        const profileCode = `BB-${Math.floor(50000 + Math.random() * 49000)}`;
+        const division = BANGLADESH_DISTRICTS_DIVISIONS[payload.homeDistrict] || 'Dhaka';
+        const displayName = sanitizeText(payload.fullName, 100);
+        const contactEmail = sanitizeText(payload.email?.trim() || authEmail, 120);
+
+        const userAccountPayload = {
+          uid,
+          displayName,
+          email: contactEmail,
+          membershipPlan: 'free' as MembershipPlanId,
+          contactCredits: 0,
+          myProfileId: profileId,
+          preferredLang: langRef.current,
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        };
+
+        const publicProfilePayload = {
+          ownerId: uid,
+          profileCode,
+          gender: payload.gender,
+          managedBy: payload.managedBy,
+          age: Math.min(75, Math.max(18, Number(payload.age) || 25)),
+          height: `5'5"`,
+          religion: payload.religion,
+          sectOrCaste: '',
+          maritalStatus: 'Never Married' as const,
+          education: sanitizeText(payload.education || 'Graduate', FIELD_LIMITS.educationMax),
+          institution: '',
+          profession: sanitizeText(payload.profession || 'Professional', FIELD_LIMITS.professionMax),
+          professionCategory: payload.professionCategory || 'Other',
+          homeDistrict: sanitizeText(payload.homeDistrict || 'Dhaka', 60),
+          division: sanitizeText(division, 60),
+          currentCity: sanitizeText(payload.currentCity || payload.homeDistrict || 'Dhaka', 80),
+          currentCountry: 'Bangladesh',
+          familyType: '',
+          fatherOccupation: '',
+          motherOccupation: '',
+          siblingsSummary: '',
+          aboutSummary: sanitizeText(
+            `${payload.profession || 'Educated'} ${payload.gender === 'bride' ? 'bride' : 'groom'} from ${payload.homeDistrict}, seeking a respectful and compatible life partner.`,
+            FIELD_LIMITS.aboutSummaryMax,
+          ),
+          partnerExpectation: '',
+          photoPrivacy: 'protected' as const,
+          isVerified: false,
+          isFeatured: false,
+          status: 'active' as const,
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        };
+
+        const privateContactPayload = {
+          ownerId: uid,
+          fullName: displayName,
+          guardianName: sanitizeText(payload.guardianName || displayName, FIELD_LIMITS.fullNameMax),
+          guardianRelation: sanitizeText(payload.guardianRelation || 'Guardian', 50),
+          phone: sanitizeText(payload.phone, FIELD_LIMITS.phoneMax),
+          email: contactEmail,
+          permanentAddress: sanitizeText(`${payload.currentCity}, ${payload.homeDistrict}`, FIELD_LIMITS.addressMax),
+          updatedAt: serverTimestamp(),
+        };
+
+        const batch = writeBatch(db);
+        batch.set(doc(db, 'users', uid), userAccountPayload);
+        batch.set(doc(db, 'profiles', profileId), publicProfilePayload);
+        batch.set(doc(db, 'profiles', profileId, 'private', 'contact'), privateContactPayload);
+        await batch.commit();
+
+        await Promise.all([loadDirectoryProfiles(), loadUserWorkspace(cred.user)]);
+        showToast(
+          'success',
+          lang === 'bn'
+            ? `স্বাগতম ${displayName}! আপনার অ্যাকাউন্ট ও বায়োডাটা (${profileCode}) তৈরি হয়েছে।`
+            : `Welcome ${displayName}! Your account and biodata (${profileCode}) are ready.`,
+        );
+        return { ok: true };
+      } catch (error) {
+        return { ok: false, error: formatFirebaseAuthError(error, lang) };
+      }
+    },
+    [lang, showToast, loadDirectoryProfiles, loadUserWorkspace],
+  );
+
+  const requestPasswordReset = useCallback(
+    async (email: string): Promise<{ ok: boolean; error?: string }> => {
+      const clean = email.trim().toLowerCase();
+      if (!clean.includes('@')) {
+        return {
+          ok: false,
+          error:
+            lang === 'bn'
+              ? 'পাসওয়ার্ড রিসেট লিংক পেতে বৈধ ইমেইল ঠিকানা লিখুন।'
+              : 'Please enter a valid email address to receive a password reset link.',
+        };
+      }
+      try {
+        await sendFirebasePasswordReset(clean);
+        return { ok: true };
+      } catch (error) {
+        return { ok: false, error: formatFirebaseAuthError(error, lang) };
+      }
+    },
+    [lang],
+  );
 
   const signOut = useCallback(async () => {
     await signOutUser();
@@ -981,6 +1222,11 @@ export function MatrimonyProvider({ children }: { children: React.ReactNode }) {
       showToast,
       clearToast,
       signIn,
+      registerAuthNavigator,
+      signInWithGoogleAccount,
+      signInWithCredentials,
+      registerWithCredentials,
+      requestPasswordReset,
       signOut,
       saveMyProfile,
       toggleShortlist,
@@ -1016,6 +1262,11 @@ export function MatrimonyProvider({ children }: { children: React.ReactNode }) {
       showToast,
       clearToast,
       signIn,
+      registerAuthNavigator,
+      signInWithGoogleAccount,
+      signInWithCredentials,
+      registerWithCredentials,
+      requestPasswordReset,
       signOut,
       saveMyProfile,
       toggleShortlist,

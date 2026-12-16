@@ -10,6 +10,7 @@
   html {
     font-family: var(--font-sans);
     -webkit-tap-highlight-color: transparent;
+    background-color: #061238;
   }
 
   button,

@@ -78,7 +78,7 @@ export function HeroSearch({
         // Ignore storage restrictions
       }
       if (!user) {
-        await signIn();
+        await signIn('register');
       } else {
         showToast(
           'success',
@@ -86,8 +86,8 @@ export function HeroSearch({
             ? 'আপনার তথ্য ড্যাশবোর্ডের বায়োডাটা ফর্মে যুক্ত হয়েছে।'
             : 'Your details are pre-filled in your Biodata Dashboard.',
         );
+        onOpenDashboard();
       }
-      onOpenDashboard();
     } finally {
       setSubmittingAuth(false);
     }
@@ -97,9 +97,10 @@ export function HeroSearch({
     setSubmittingAuth(true);
     try {
       if (!user) {
-        await signIn();
+        await signIn('login');
+      } else {
+        onOpenDashboard();
       }
-      onOpenDashboard();
     } finally {
       setSubmittingAuth(false);
     }
@@ -617,8 +618,8 @@ export function HeroSearch({
                           ? 'আমার ড্যাশবোর্ডে যান'
                           : 'Open My Dashboard'
                         : isBn
-                          ? 'Google দিয়ে নিরাপদ লগইন করুন'
-                          : 'Continue with Google Login'}
+                          ? 'সাইন ইন পেজে যান'
+                          : 'Go to Sign In Page'}
                     </button>
 
                     <p className="text-[11px] text-center text-[#64748B]">

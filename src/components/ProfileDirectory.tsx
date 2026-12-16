@@ -1,79 +1,202 @@
 import { memo } from 'react';
-import { Bookmark, Lock, ShieldCheck, UserCheck } from 'lucide-react';
+import { Bookmark, Briefcase, Crown, Lock, MapPin, ShieldCheck, SlidersHorizontal } from 'lucide-react';
 import { useMatrimony } from '../context/MatrimonyContext';
-import {
-  translateGender,
-  translateManagedBy,
-  translateMaritalStatus,
-  translateReligion,
-} from '../data/bilingual';
-import type { PublicProfile } from '../types/matrimony';
+import type { Language, PublicProfile, SearchFilters } from '../types/matrimony';
 
 interface ProfileDirectoryProps {
   profiles: PublicProfile[];
+  filters: SearchFilters;
+  onChangeFilters: (next: SearchFilters) => void;
   onSelectProfile: (profile: PublicProfile) => void;
   onResetFilters: () => void;
   hasActiveFilters: boolean;
 }
 
+const BANGLA_DIGITS = ['০', '১', '২', '৩', '৪', '৫', '৬', '৭', '৮', '৯'];
+
+function toBanglaDigits(value: number | string): string {
+  return String(value).replace(/\d/g, (d) => BANGLA_DIGITS[Number(d)] ?? d);
+}
+
+function formatProfileHeading(profileCode: string, lang: Language): string {
+  const numericMatch = profileCode.match(/\d+/);
+  const num = numericMatch ? numericMatch[0] : profileCode;
+  return lang === 'bn' ? `প্রোফাইল ${num}` : `Profile ${num}`;
+}
+
+const LOCATION_BN_MAP: Record<string, string> = {
+  Bangladesh: 'বাংলাদেশ',
+  Dhaka: 'ঢাকা',
+  Dhanmondi: 'ধানমন্ডি',
+  Uttara: 'উত্তরা',
+  Gulshan: 'গুলশান',
+  Banani: 'বনানী',
+  Mirpur: 'মিরপুর',
+  Mohammadpur: 'মোহাম্মদপুর',
+  Bashundhara: 'বসুন্ধরা',
+  Chattogram: 'চট্টগ্রাম',
+  Sylhet: 'সিলেট',
+  Rajshahi: 'রাজশাহী',
+  Khulna: 'খুলনা',
+  Barishal: 'বরিশাল',
+  Rangpur: 'রংপুর',
+  Mymensingh: 'ময়মনসিংহ',
+  Cumilla: 'কুমিল্লা',
+  Gazipur: 'গাজীপুর',
+  Narayanganj: 'নারায়ণগঞ্জ',
+  Canada: 'কানাডা',
+  Toronto: 'টরন্টো',
+  USA: 'যুক্তরাষ্ট্র',
+  'New York': 'নিউ ইয়র্ক',
+  Texas: 'টেক্সাস',
+  UK: 'যুক্তরাজ্য',
+  London: 'লন্ডন',
+  Australia: 'অস্ট্রেলিয়া',
+  Sydney: 'সিডনি',
+  Melbourne: 'মেলবোর্ন',
+  UAE: 'সংযুক্ত আরব আমিরাত',
+  Dubai: 'দুবাই',
+};
+
+function translateLocationToken(text: string): string {
+  let out = text;
+  for (const [en, bn] of Object.entries(LOCATION_BN_MAP)) {
+    const regex = new RegExp(`\\b${en}\\b`, 'gi');
+    out = out.replace(regex, bn);
+  }
+  return out;
+}
+
+function formatCardLocation(city: string, country: string, lang: Language): string {
+  const combined = `${city}, ${country}`;
+  if (lang === 'en') return combined;
+  return translateLocationToken(combined);
+}
+
 export const ProfileDirectory = memo(function ProfileDirectory({
   profiles,
+  filters,
+  onChangeFilters,
   onSelectProfile,
   onResetFilters,
   hasActiveFilters,
 }: ProfileDirectoryProps) {
   const { lang, user, shortlists, contactUnlocks, toggleShortlist } = useMatrimony();
+  const isBn = lang === 'bn';
 
   return (
-    <section id="directory-section" className="cv-auto max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-14">
-      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-6 border-b border-[#DCE4F0]">
-        <div>
-          <p className="text-xs font-semibold tracking-wide text-[#1D4ED8] mb-1">
-            {lang === 'bn' ? 'যাচাইকৃত পারিবারিক ডিরেক্টরি' : 'Verified Family Directory'}
-          </p>
-          <h2 className="text-2xl sm:text-3xl font-bold text-[#0F172A]">
-            {lang === 'bn' ? 'পাত্র-পাত্রীর বায়োডাটা সমূহ' : 'Featured Brides & Grooms'}
-          </h2>
-          <p className="mt-1.5 text-sm text-[#475569]">
-            {lang === 'bn'
-              ? 'গোপনীয়তার স্বার্থে প্রোফাইল কোড দেখানো হচ্ছে। আসল নাম ও অভিভাবকের নম্বর কেবল পেইড সদস্যদের জন্য আনলকযোগ্য।'
-              : 'Profiles display anonymous IDs by default. Real names and guardian contacts remain hidden until unlocked.'}
-          </p>
+    <section
+      id="directory-section"
+      className="cv-auto max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-8 sm:py-12"
+    >
+      {/* Clean Header + Instant Mobile-Friendly Filter Tabs */}
+      <div className="pb-4 sm:pb-5 border-b border-[#DCE4F0]">
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <p className="text-[11px] sm:text-xs font-bold tracking-wide text-[#1D4ED8] mb-0.5">
+              {isBn ? 'bdlifepartner · যাচাইকৃত পাত্র-পাত্রী' : 'bdlifepartner · Verified Directory'}
+            </p>
+            <h2 className="text-xl sm:text-2xl lg:text-3xl font-extrabold text-[#0B1D42] tracking-tight">
+              {isBn ? 'পাত্র-পাত্রী খুঁজুন' : 'Browse Brides & Grooms'}
+            </h2>
+          </div>
+
+          <div className="flex items-center gap-2">
+            <span className="text-xs sm:text-sm font-semibold text-[#475569] bg-white border border-[#DCE4F0] px-2.5 py-1 rounded-full">
+              {isBn
+                ? `${toBanglaDigits(profiles.length)}টি প্রোফাইল`
+                : `${profiles.length} Profiles`}
+            </span>
+            {hasActiveFilters && (
+              <button
+                type="button"
+                onClick={onResetFilters}
+                className="px-3 py-1 text-xs font-bold text-[#0B1D42] bg-[#FACC15] hover:bg-[#FDE047] rounded-full transition-colors whitespace-nowrap cursor-pointer"
+              >
+                {isBn ? 'ফিল্টার মুছুন' : 'Reset'}
+              </button>
+            )}
+          </div>
         </div>
 
-        {hasActiveFilters && (
-          <button
-            type="button"
-            onClick={onResetFilters}
-            className="self-start sm:self-auto px-4 py-2 text-xs font-semibold text-[#0B1D42] bg-[#FEF08A] hover:bg-[#FACC15] rounded-lg transition-colors whitespace-nowrap cursor-pointer"
-          >
-            {lang === 'bn' ? 'সব ফিল্টার মুছুন' : 'Reset All Filters'}
-          </button>
-        )}
+        {/* One-Tap Quick Filter Strip right above the 2-column portrait grid */}
+        <div className="mt-3.5 flex items-center gap-2 overflow-x-auto pb-1 no-scrollbar">
+          <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#64748B] shrink-0 mr-0.5">
+            <SlidersHorizontal className="w-3.5 h-3.5 text-[#1D4ED8]" />
+          </span>
+
+          {(
+            [
+              {
+                key: 'all',
+                labelBn: 'সবাই',
+                labelEn: 'All',
+                active: filters.gender === 'all' && !filters.verifiedOnly,
+                onClick: () =>
+                  onChangeFilters({ ...filters, gender: 'all', verifiedOnly: false }),
+              },
+              {
+                key: 'bride',
+                labelBn: 'পাত্রী (নারী)',
+                labelEn: 'Brides',
+                active: filters.gender === 'bride',
+                onClick: () => onChangeFilters({ ...filters, gender: 'bride' }),
+              },
+              {
+                key: 'groom',
+                labelBn: 'পাত্র (পুরুষ)',
+                labelEn: 'Grooms',
+                active: filters.gender === 'groom',
+                onClick: () => onChangeFilters({ ...filters, gender: 'groom' }),
+              },
+              {
+                key: 'verified',
+                labelBn: 'যাচাইকৃত',
+                labelEn: 'Verified',
+                active: filters.verifiedOnly,
+                onClick: () =>
+                  onChangeFilters({ ...filters, verifiedOnly: !filters.verifiedOnly }),
+              },
+            ] as const
+          ).map((tab) => (
+            <button
+              key={tab.key}
+              type="button"
+              onClick={tab.onClick}
+              className={`px-3.5 py-1.5 rounded-full text-xs sm:text-[13px] font-bold whitespace-nowrap transition-colors cursor-pointer shrink-0 ${
+                tab.active
+                  ? 'bg-[#1D4ED8] text-white shadow-sm'
+                  : 'bg-white text-[#1E293B] border border-[#CBD5E1] hover:border-[#60A5FA] hover:text-[#1D4ED8]'
+              }`}
+            >
+              {isBn ? tab.labelBn : tab.labelEn}
+            </button>
+          ))}
+        </div>
       </div>
 
       {profiles.length === 0 ? (
-        <div className="mt-10 bg-white border border-[#DCE4F0] rounded-xl p-12 text-center">
-          <h3 className="text-lg font-semibold text-[#0F172A]">
-            {lang === 'bn'
+        <div className="mt-8 bg-white border border-[#DCE4F0] rounded-2xl p-10 text-center shadow-sm">
+          <h3 className="text-base sm:text-lg font-bold text-[#0F172A]">
+            {isBn
               ? 'আপনার শর্ত অনুযায়ী কোনো প্রোফাইল পাওয়া যায়নি'
               : 'No profiles match your current filters'}
           </h3>
-          <p className="mt-2 text-sm text-[#475569] max-w-md mx-auto">
-            {lang === 'bn'
+          <p className="mt-2 text-xs sm:text-sm text-[#475569] max-w-md mx-auto">
+            {isBn
               ? 'বয়সের সীমা, জেলা বা পেশার ফিল্টার কিছুটা প্রসারিত করে আবার চেষ্টা করুন।'
               : 'Try widening the age range, district, or profession filter to discover more compatible families.'}
           </p>
           <button
             type="button"
             onClick={onResetFilters}
-            className="mt-5 px-5 py-2.5 text-sm font-semibold text-white bg-[#1D4ED8] hover:bg-[#1E40AF] rounded-lg transition-colors cursor-pointer"
+            className="mt-5 px-5 py-2.5 text-sm font-bold text-white bg-[#1D4ED8] hover:bg-[#1E40AF] rounded-full transition-colors cursor-pointer"
           >
-            {lang === 'bn' ? 'সকল প্রোফাইল দেখুন' : 'Show All Profiles'}
+            {isBn ? 'সকল প্রোফাইল দেখুন' : 'Show All Profiles'}
           </button>
         </div>
       ) : (
-        <div className="mt-8 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+        <div className="mt-5 sm:mt-6 grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4 lg:gap-5">
           {profiles.map((profile) => {
             const isShortlisted = shortlists.some((s) => s.profileId === profile.id);
             const isUnlocked =
@@ -85,13 +208,34 @@ export const ProfileDirectory = memo(function ProfileDirectory({
                 (profile.photoPrivacy === 'members' && Boolean(user)) ||
                 isUnlocked);
 
+            const genderLabel =
+              profile.gender === 'bride'
+                ? isBn
+                  ? 'নারী'
+                  : 'Female'
+                : isBn
+                  ? 'পুরুষ'
+                  : 'Male';
+            const ageLabel = isBn
+              ? `${toBanglaDigits(profile.age)} বছর`
+              : `${profile.age} yrs`;
+
             return (
               <article
                 key={profile.id}
-                className="bg-white border border-[#D6E2FF] rounded-2xl overflow-hidden flex flex-col hover:border-[#60A5FA] hover:shadow-md transition-colors"
+                onClick={() => onSelectProfile(profile)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    onSelectProfile(profile);
+                  }
+                }}
+                role="button"
+                tabIndex={0}
+                className="group bg-white rounded-[18px] border border-[#DCE4F0] shadow-[0_6px_18px_-8px_rgba(11,29,66,0.16)] hover:border-[#60A5FA] hover:shadow-[0_12px_26px_-10px_rgba(29,78,216,0.22)] transition-all overflow-hidden flex flex-col cursor-pointer text-left focus:outline-none focus:ring-2 focus:ring-[#2563EB]"
               >
-                {/* Portrait / Privacy Veiled Header */}
-                <div className="relative aspect-[4/3] bg-[#EEF3FA] overflow-hidden">
+                {/* Tall Portrait Header (3:4 Aspect Ratio like Mobile Directory) */}
+                <div className="relative aspect-[3/4] bg-[#E8EFFB] overflow-hidden">
                   {canShowPhoto && profile.photoUrl ? (
                     <img
                       src={profile.photoUrl}
@@ -99,130 +243,99 @@ export const ProfileDirectory = memo(function ProfileDirectory({
                       loading="lazy"
                       decoding="async"
                       referrerPolicy="no-referrer"
-                      className="w-full h-full object-cover object-top"
+                      className="w-full h-full object-cover object-top group-hover:scale-[1.03] transition-transform duration-300"
                     />
                   ) : (
-                    <div className="w-full h-full flex flex-col items-center justify-center px-6 text-center bg-gradient-to-br from-[#EEF3FA] to-[#E2ECFA]">
-                      <div className="w-12 h-12 rounded-full bg-white border border-[#C7D3E6] flex items-center justify-center mb-3 text-[#1E3A8A]">
-                        <Lock className="w-5 h-5" aria-hidden="true" />
+                    <div className="w-full h-full flex flex-col items-center justify-center px-3 text-center bg-gradient-to-br from-[#EFF6FF] to-[#DBEAFE]">
+                      <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-full bg-white border border-[#BFDBFE] flex items-center justify-center mb-2 text-[#1D4ED8] shadow-xs">
+                        <Lock className="w-4 h-4 sm:w-5 sm:h-5" aria-hidden="true" />
                       </div>
-                      <p className="text-sm font-semibold text-[#0F172A]">
+                      <p className="text-xs sm:text-sm font-bold text-[#0B1D42] leading-snug">
                         {profile.photoPrivacy === 'protected'
-                          ? lang === 'bn'
-                            ? 'ছবি গোপনীয়তায় সুরক্ষিত'
-                            : 'Photo Privacy Protected'
-                          : lang === 'bn'
-                            ? 'সদস্যদের জন্য দৃশ্যমান'
-                            : 'Visible to Registered Members'}
+                          ? isBn
+                            ? 'ছবি সুরক্ষিত'
+                            : 'Photo Protected'
+                          : isBn
+                            ? 'সদস্যদের জন্য'
+                            : 'Members Only'}
                       </p>
-                      <p className="mt-1 text-xs text-[#475569] max-w-[230px]">
-                        {lang === 'bn'
-                          ? 'পারিবারিক অনুরোধ বা যোগাযোগ আনলকের পর ছবি দেখা যাবে'
-                          : 'Available upon family request or contact unlock'}
+                      <p className="mt-1 text-[10px] sm:text-xs text-[#475569] leading-tight">
+                        {isBn ? 'বায়োডাটা দেখতে ট্যাপ করুন' : 'Tap to view biodata'}
                       </p>
                     </div>
                   )}
 
-                  {/* Subtle Shortlist Action Button */}
+                  {/* Top-Left Stacked Badges: যাচাইকৃত (Green) + প্রিমিয়াম (Gold) */}
+                  {(profile.isVerified || profile.isFeatured) && (
+                    <div className="absolute top-2 left-2 sm:top-2.5 sm:left-2.5 flex flex-col items-start gap-1.5 z-10 pointer-events-none">
+                      {profile.isVerified && (
+                        <span className="inline-flex items-center gap-1 px-2 sm:px-2.5 py-[3px] rounded-full bg-[#15803D] text-white text-[10px] sm:text-[11px] font-bold leading-none shadow-sm">
+                          <ShieldCheck className="w-3 h-3 shrink-0" aria-hidden="true" />
+                          <span>{isBn ? 'যাচাইকৃত' : 'Verified'}</span>
+                        </span>
+                      )}
+                      {profile.isFeatured && (
+                        <span className="inline-flex items-center gap-1 px-2 sm:px-2.5 py-[3px] rounded-full bg-[#FACC15] text-[#0B1D42] text-[10px] sm:text-[11px] font-bold leading-none shadow-sm">
+                          <Crown className="w-3 h-3 shrink-0" aria-hidden="true" />
+                          <span>{isBn ? 'প্রিমিয়াম' : 'Premium'}</span>
+                        </span>
+                      )}
+                    </div>
+                  )}
+
+                  {/* Compact Top-Right Shortlist Button */}
                   <button
                     type="button"
-                    onClick={() => void toggleShortlist(profile)}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      void toggleShortlist(profile);
+                    }}
                     aria-label={isShortlisted ? 'Remove from shortlist' : 'Shortlist profile'}
-                    className={`absolute top-3 right-3 p-2 rounded-lg transition-colors cursor-pointer ${
+                    className={`absolute top-2 right-2 z-10 w-8 h-8 rounded-full flex items-center justify-center shadow-sm transition-colors cursor-pointer ${
                       isShortlisted
                         ? 'bg-[#FACC15] text-[#0B1D42]'
-                        : 'bg-white/90 text-[#1E3A8A] hover:bg-white'
+                        : 'bg-white/90 text-[#163B9E] hover:bg-white'
                     }`}
                   >
                     <Bookmark
-                      className="w-4 h-4"
+                      className="w-3.5 h-3.5"
                       fill={isShortlisted ? 'currentColor' : 'none'}
                     />
                   </button>
                 </div>
 
-                {/* Clean Unboxed Metadata & Biodata Body */}
-                <div className="p-5 flex-1 flex flex-col">
-                  {/* Single-line header: Profile ID + Verified text (No Pills!) */}
-                  <div className="flex items-center justify-between gap-2">
-                    <button
-                      type="button"
-                      onClick={() => onSelectProfile(profile)}
-                      className="font-mono-tabular text-base font-bold text-[#163B9E] hover:text-[#2563EB] hover:underline cursor-pointer"
-                    >
-                      {profile.profileCode}
-                    </button>
-                    <div className="flex items-center gap-1.5 text-xs font-bold text-[#B45309]">
-                      {profile.isVerified && (
-                        <>
-                          <ShieldCheck className="w-3.5 h-3.5 text-[#D97706]" aria-hidden="true" />
-                          <span>{lang === 'bn' ? 'যাচাইকৃত' : 'Verified'}</span>
-                        </>
-                      )}
-                    </div>
-                  </div>
-
-                  {/* Quiet unboxed typographic metadata line */}
-                  <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-[#475569]">
-                    <span>{translateGender(profile.gender, lang)}</span>
-                    <span aria-hidden="true">·</span>
-                    <span className="font-mono-tabular">
-                      {profile.age} {lang === 'bn' ? 'বছর' : 'yrs'}
-                    </span>
-                    <span aria-hidden="true">·</span>
-                    <span className="font-mono-tabular">{profile.height}</span>
-                    <span aria-hidden="true">·</span>
-                    <span>
-                      {translateReligion(profile.religion, lang)}
-                      {profile.sectOrCaste ? ` (${profile.sectOrCaste})` : ''}
-                    </span>
-                  </div>
-
-                  {/* Primary Career & Education Headline */}
-                  <h3 className="mt-3 text-base font-semibold text-[#0F172A] leading-snug">
-                    {profile.profession}
+                {/* Clean 4-Line Scannable Card Body */}
+                <div className="p-2.5 sm:p-3.5 flex-1 flex flex-col">
+                  {/* Line 1: Bold Profile ID Heading */}
+                  <h3 className="text-[15px] sm:text-[17px] font-extrabold text-[#163B9E] group-hover:text-[#1D4ED8] leading-tight tracking-tight truncate">
+                    {formatProfileHeading(profile.profileCode, lang)}
                   </h3>
-                  <p className="mt-1 text-sm text-[#475569]">
-                    {profile.education}
-                    {profile.institution ? ` — ${profile.institution}` : ''}
+
+                  {/* Line 2: Gender · Age */}
+                  <p className="mt-1 sm:mt-1.5 text-[12.5px] sm:text-[13.5px] font-semibold text-[#1E293B] leading-snug">
+                    {genderLabel} · {ageLabel}
                   </p>
 
-                  {/* Location & Marital Status Details */}
-                  <dl className="mt-4 pt-3.5 border-t border-[#E8EEF7] space-y-1.5 text-xs text-[#475569]">
-                    <div className="flex justify-between gap-3">
-                      <dt className="text-[#64748B]">{lang === 'bn' ? 'বর্তমান অবস্থান' : 'Current'}</dt>
-                      <dd className="font-medium text-[#0F172A] text-right">
-                        {profile.currentCity}, {profile.currentCountry}
-                      </dd>
-                    </div>
-                    <div className="flex justify-between gap-3">
-                      <dt className="text-[#64748B]">{lang === 'bn' ? 'নিজ জেলা' : 'Home District'}</dt>
-                      <dd className="font-medium text-[#0F172A] text-right">{profile.homeDistrict}</dd>
-                    </div>
-                    <div className="flex justify-between gap-3">
-                      <dt className="text-[#64748B]">{lang === 'bn' ? 'বৈবাহিক অবস্থা' : 'Marital Status'}</dt>
-                      <dd className="font-medium text-[#0F172A] text-right">
-                        {translateMaritalStatus(profile.maritalStatus, lang)}
-                      </dd>
-                    </div>
-                    <div className="flex justify-between gap-3">
-                      <dt className="text-[#64748B]">{lang === 'bn' ? 'পরিচালনা' : 'Managed By'}</dt>
-                      <dd className="font-medium text-[#0F172A] text-right inline-flex items-center gap-1">
-                        <UserCheck className="w-3.5 h-3.5 text-[#64748B]" aria-hidden="true" />
-                        {translateManagedBy(profile.managedBy, lang)}
-                      </dd>
-                    </div>
-                  </dl>
+                  {/* Line 3: Briefcase Icon + Profession · Education */}
+                  <div className="mt-1.5 flex items-start gap-1.5 text-[11.5px] sm:text-[12.5px] text-[#475569] leading-[1.38]">
+                    <Briefcase
+                      className="w-3.5 h-3.5 shrink-0 text-[#64748B] mt-[2px]"
+                      aria-hidden="true"
+                    />
+                    <span className="line-clamp-2">
+                      {profile.profession} · {profile.education}
+                    </span>
+                  </div>
 
-                  {/* Single Primary Card Action */}
-                  <div className="mt-5 pt-4 border-t border-[#E8F0FE]">
-                    <button
-                      type="button"
-                      onClick={() => onSelectProfile(profile)}
-                      className="w-full py-2.5 px-4 text-sm font-bold text-[#163B9E] bg-gradient-to-r from-[#EFF6FF] to-[#DBEAFE] hover:from-[#1D4ED8] hover:to-[#2563EB] hover:text-white border border-[#BFDBFE] hover:border-[#1D4ED8] rounded-xl transition-colors whitespace-nowrap cursor-pointer"
-                    >
-                      {lang === 'bn' ? 'সম্পূর্ণ বায়োডাটা দেখুন' : 'View Full Biodata'}
-                    </button>
+                  {/* Line 4: Location Pin + City, Country */}
+                  <div className="mt-auto pt-1.5 flex items-start gap-1.5 text-[11.5px] sm:text-[12.5px] text-[#475569] leading-snug">
+                    <MapPin
+                      className="w-3.5 h-3.5 shrink-0 text-[#64748B] mt-[1.5px]"
+                      aria-hidden="true"
+                    />
+                    <span className="truncate">
+                      {formatCardLocation(profile.currentCity, profile.currentCountry, lang)}
+                    </span>
                   </div>
                 </div>
               </article>

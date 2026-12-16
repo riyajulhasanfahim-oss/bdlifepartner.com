@@ -15,6 +15,10 @@ service cloud.firestore {
       return isSignedIn() && request.auth.token.email_verified == true;
     }
 
+    function isAuthenticatedMember() {
+      return isSignedIn() && request.auth.token.firebase.sign_in_provider != 'anonymous';
+    }
+
     function isValidId(id) {
       return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
     }
@@ -262,7 +266,7 @@ service cloud.firestore {
         || (isSignedIn() && resource.data.ownerId == request.auth.uid)
         || isAdmin();
 
-      allow create: if isVerifiedUser()
+      allow create: if isAuthenticatedMember()
         && isValidId(profileId)
         && isValidPublicProfile(incoming())
         && incoming().createdAt == request.time
@@ -272,7 +276,7 @@ service cloud.firestore {
           || isAdmin()
         );
 
-      allow update: if isVerifiedUser()
+      allow update: if isAuthenticatedMember()
         && isValidId(profileId)
         && isValidPublicProfile(incoming())
         && incoming().ownerId == existing().ownerId
@@ -296,7 +300,7 @@ service cloud.firestore {
           )
         );
 
-      allow delete: if isVerifiedUser()
+      allow delete: if isAuthenticatedMember()
         && isValidId(profileId)
         && (existing().ownerId == request.auth.uid || isAdmin());
 
@@ -311,7 +315,7 @@ service cloud.firestore {
             isAdmin()
           );
 
-        allow create: if isVerifiedUser()
+        allow create: if isAuthenticatedMember()
           && isValidId(profileId)
           && docId == 'contact'
           && isValidPrivateContact(incoming())
@@ -323,7 +327,7 @@ service cloud.firestore {
             || isAdmin()
           );
 
-        allow update: if isVerifiedUser()
+        allow update: if isAuthenticatedMember()
           && isValidId(profileId)
           && docId == 'contact'
           && isValidPrivateContact(incoming())
@@ -339,7 +343,7 @@ service cloud.firestore {
             )
           );
 
-        allow delete: if isVerifiedUser()
+        allow delete: if isAuthenticatedMember()
           && isValidId(profileId)
           && docId == 'contact'
           && (
@@ -354,7 +358,7 @@ service cloud.firestore {
       allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
       allow list: if isAdmin();
 
-      allow create: if isVerifiedUser()
+      allow create: if isAuthenticatedMember()
         && isValidId(userId)
         && isOwner(userId)
         && isValidUserAccount(incoming())
@@ -364,7 +368,7 @@ service cloud.firestore {
         && incoming().createdAt == request.time
         && incoming().updatedAt == request.time;
 
-      allow update: if isVerifiedUser()
+      allow update: if isAuthenticatedMember()
         && isValidId(userId)
         && isValidUserAccount(incoming())
         && incoming().uid == existing().uid
@@ -397,7 +401,7 @@ service cloud.firestore {
       allow list: if isSignedIn()
         && (resource.data.fromUserId == request.auth.uid || resource.data.toUserId == request.auth.uid || isAdmin());
 
-      allow create: if isVerifiedUser()
+      allow create: if isAuthenticatedMember()
         && isValidId(interestId)
         && isValidInterest(incoming())
         && incoming().fromUserId == request.auth.uid
@@ -409,7 +413,7 @@ service cloud.firestore {
           incoming().toProfileId.matches('^bb_[0-9]{4,8}$')
         );
 
-      allow update: if isVerifiedUser()
+      allow update: if isAuthenticatedMember()
         && isValidId(interestId)
         && isValidInterest(incoming())
         && incoming().fromUserId == existing().fromUserId
@@ -427,7 +431,7 @@ service cloud.firestore {
           )
         );
 
-      allow delete: if isVerifiedUser()
+      allow delete: if isAuthenticatedMember()
         && isValidId(interestId)
         && (
           isAdmin() ||
@@ -444,13 +448,13 @@ service cloud.firestore {
       allow list: if isSignedIn()
         && (resource.data.userId == request.auth.uid || isAdmin());
 
-      allow create: if isVerifiedUser()
+      allow create: if isAuthenticatedMember()
         && isValidId(shortlistId)
         && isValidShortlist(incoming())
         && incoming().userId == request.auth.uid
         && incoming().createdAt == request.time;
 
-      allow delete: if isVerifiedUser()
+      allow delete: if isAuthenticatedMember()
         && isValidId(shortlistId)
         && (existing().userId == request.auth.uid || isAdmin());
     }
@@ -464,7 +468,7 @@ service cloud.firestore {
       allow list: if isSignedIn()
         && (resource.data.userId == request.auth.uid || isAdmin());
 
-      allow create: if isVerifiedUser()
+      allow create: if isAuthenticatedMember()
         && isValidId(unlockId)
         && isValidContactUnlock(incoming())
         && incoming().userId == request.auth.uid
@@ -484,7 +488,7 @@ service cloud.firestore {
       allow list: if isSignedIn()
         && (resource.data.senderId == request.auth.uid || resource.data.receiverId == request.auth.uid || isAdmin());
 
-      allow create: if isVerifiedUser()
+      allow create: if isAuthenticatedMember()
         && isValidId(messageId)
         && isValidMessage(incoming())
         && incoming().senderId == request.auth.uid
@@ -500,7 +504,7 @@ service cloud.firestore {
       allow list: if isSignedIn()
         && (resource.data.userId == request.auth.uid || isAdmin());
 
-      allow create: if isVerifiedUser()
+      allow create: if isAuthenticatedMember()
         && isValidId(orderId)
         && isValidMembershipOrder(incoming())
         && incoming().userId == request.auth.uid
@@ -526,7 +530,7 @@ service cloud.firestore {
       allow list: if isSignedIn()
         && (resource.data.userId == request.auth.uid || isAdmin());
 
-      allow create: if isVerifiedUser()
+      allow create: if isAuthenticatedMember()
         && isValidId(requestId)
         && isValidAssistedRequest(incoming())
         && incoming().userId == request.auth.uid
@@ -552,7 +556,7 @@ service cloud.firestore {
       allow list: if isSignedIn()
         && (resource.data.reporterId == request.auth.uid || isAdmin());
 
-      allow create: if isVerifiedUser()
+      allow create: if isAuthenticatedMember()
         && isValidId(reportId)
         && isValidReport(incoming())
         && incoming().reporterId == request.auth.uid

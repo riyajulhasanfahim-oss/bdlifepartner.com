@@ -1,5 +1,14 @@
 import { initializeApp } from 'firebase/app';
-import { getAuth, GoogleAuthProvider, signInWithPopup, signOut } from 'firebase/auth';
+import {
+  createUserWithEmailAndPassword,
+  getAuth,
+  GoogleAuthProvider,
+  sendPasswordResetEmail,
+  signInWithEmailAndPassword,
+  signInWithPopup,
+  signOut,
+  updateProfile,
+} from 'firebase/auth';
 import { doc, getDocFromServer, getFirestore } from 'firebase/firestore';
 import firebaseConfig from '../../firebase-applet-config.json';
 
@@ -61,8 +70,48 @@ export function handleFirestoreError(
   throw new Error(JSON.stringify(errInfo));
 }
 
+/**
+ * Converts either an email address or a mobile number into a valid Firebase Auth email.
+ * If the user enters an email (contains '@'), returns it normalized.
+ * If the user enters a mobile number (e.g., 01712345678 or +8801712345678), normalizes
+ * digits into a deterministic synthetic address for Firebase Email/Password auth.
+ */
+export function normalizeAuthIdentifier(rawInput: string): string | null {
+  const trimmed = rawInput.trim().toLowerCase();
+  if (!trimmed) return null;
+  if (trimmed.includes('@')) {
+    return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmed) ? trimmed : null;
+  }
+  const digits = trimmed.replace(/\D/g, '');
+  if (digits.length < 8 || digits.length > 15) return null;
+  // Normalize Bangladeshi local 01XXXXXXXXX -> 8801XXXXXXXXX for consistent login
+  const normalizedPhone =
+    digits.length === 11 && digits.startsWith('01') ? `88${digits}` : digits;
+  return `bd_${normalizedPhone}@phone.bdlifepartner.com`;
+}
+
 export async function signInWithGoogle() {
   return signInWithPopup(auth, googleProvider);
+}
+
+export async function signInWithEmailPassword(email: string, password: string) {
+  return signInWithEmailAndPassword(auth, email, password);
+}
+
+export async function registerWithEmailPassword(
+  email: string,
+  password: string,
+  displayName: string,
+) {
+  const cred = await createUserWithEmailAndPassword(auth, email, password);
+  if (displayName.trim()) {
+    await updateProfile(cred.user, { displayName: displayName.trim() });
+  }
+  return cred;
+}
+
+export async function sendFirebasePasswordReset(email: string) {
+  return sendPasswordResetEmail(auth, email);
 }
 
 export async function signOutUser() {

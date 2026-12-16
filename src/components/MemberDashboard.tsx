@@ -165,16 +165,25 @@ export function MemberDashboard({
           </h1>
           <p className="mt-2 text-sm text-[#475569] max-w-md mx-auto">
             {lang === 'bn'
-              ? 'আপনার অথবা পরিবারের সদস্যের বায়োডাটা প্রকাশ করতে, প্রোফাইল শর্টলিস্ট করতে এবং আগ্রহ বিনিময় করতে গুগল অ্যাকাউন্ট দিয়ে নিরাপদে সাইন ইন করুন।'
-              : 'Sign in with Google to publish a privacy-protected family biodata, shortlist profiles, send interests, and manage unlocked contacts.'}
+              ? 'আপনার অথবা পরিবারের সদস্যের বায়োডাটা প্রকাশ করতে, প্রোফাইল শর্টলিস্ট করতে এবং আগ্রহ বিনিময় করতে সাইন ইন অথবা ফ্রি রেজিস্ট্রেশন করুন।'
+              : 'Sign in or register for free to publish a privacy-protected family biodata, shortlist profiles, send interests, and manage unlocked contacts.'}
           </p>
-          <button
-            type="button"
-            onClick={() => void signIn()}
-            className="mt-6 px-6 py-3 text-sm font-semibold text-white bg-[#1D4ED8] hover:bg-[#1E40AF] rounded-lg transition-colors cursor-pointer"
-          >
-            {lang === 'bn' ? 'Google দিয়ে সাইন ইন করুন' : 'Continue with Google'}
-          </button>
+          <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
+            <button
+              type="button"
+              onClick={() => void signIn('login')}
+              className="px-6 py-3 text-sm font-bold text-white bg-gradient-to-r from-[#163B9E] to-[#2563EB] hover:from-[#0F2D7A] hover:to-[#1D4ED8] rounded-full transition-colors cursor-pointer"
+            >
+              {lang === 'bn' ? 'সাইন ইন করুন' : 'Sign In'}
+            </button>
+            <button
+              type="button"
+              onClick={() => void signIn('register')}
+              className="px-6 py-3 text-sm font-bold text-[#081A4B] bg-gradient-to-r from-[#FDE047] to-[#F59E0B] hover:from-[#FEF08A] hover:to-[#FBBF24] rounded-full transition-colors cursor-pointer"
+            >
+              {lang === 'bn' ? 'ফ্রি রেজিস্ট্রেশন' : 'Free Registration'}
+            </button>
+          </div>
         </div>
       </section>
     );

@@ -7,6 +7,12 @@ const IMG_GROOM_DOCTOR = '/src/assets/images/groom_portrait_doctor_1797258307020
 const IMG_BRIDE_JAMDANI = '/src/assets/images/bride_portrait_jamdani_1797258305574.jpg';
 const IMG_GROOM_ENGINEER = '/src/assets/images/groom_portrait_engineer_1797258308002.jpg';
 const IMG_BRIDE_MODEST = '/src/assets/images/bride_portrait_modest_1797258309366.jpg';
+const IMG_GROOM_USA_ENGINEER = '/src/assets/images/groom_usa_engineer_1797392710205.jpg';
+const IMG_GROOM_BCS_OFFICER = '/src/assets/images/groom_bcs_officer_1797392709742.jpg';
+const IMG_BRIDE_LONDON_SCIENTIST = '/src/assets/images/bride_london_scientist_1797392709992.jpg';
+const IMG_GROOM_MELBOURNE_MGR = '/src/assets/images/groom_melbourne_mgr_1797392710807.jpg';
+const IMG_GROOM_DHAKA_DIRECTOR = '/src/assets/images/groom_dhaka_director_1797392711034.jpg';
+const IMG_BRIDE_DHAKA_HEALTH = '/src/assets/images/bride_dhaka_health_1797392712116.jpg';
 
 export const SAMPLE_PROFILES: PublicProfile[] = [
   {
@@ -205,9 +211,10 @@ export const SAMPLE_PROFILES: PublicProfile[] = [
       'BUET alumnus and PhD engineer working in Austin, Texas. Grounded, family-loving, and values honesty and intellectual companionship.',
     partnerExpectation:
       'Well-educated Hindu bride (24–29) from a cultured family, open to living in the USA.',
-    photoPrivacy: 'members',
+    photoPrivacy: 'public',
+    photoUrl: IMG_GROOM_USA_ENGINEER,
     isVerified: true,
-    isFeatured: false,
+    isFeatured: true,
     status: 'active',
     isCatalog: true,
   },
@@ -238,9 +245,10 @@ export const SAMPLE_PROFILES: PublicProfile[] = [
       'BCS Administration Cadre officer serving with integrity. Simple lifestyle, deeply respectful toward elders, seeking a supportive life partner.',
     partnerExpectation:
       'Educated, graceful bride (22–27) from any respectable district in Bangladesh.',
-    photoPrivacy: 'members',
+    photoPrivacy: 'public',
+    photoUrl: IMG_GROOM_BCS_OFFICER,
     isVerified: true,
-    isFeatured: false,
+    isFeatured: true,
     status: 'active',
     isCatalog: true,
   },
@@ -268,12 +276,13 @@ export const SAMPLE_PROFILES: PublicProfile[] = [
     motherOccupation: 'NHS Healthcare Administrator',
     siblingsSummary: '2 sisters (elder sister married in Manchester)',
     aboutSummary:
-      'British-Bangladeshi data scientist living in East London. Balances career ambition with warm family hospitality. Photo visible upon family approval.',
+      'British-Bangladeshi data scientist living in East London. Balances career ambition with warm family hospitality.',
     partnerExpectation:
       'Educated, sincere groom (28–34) settled in the UK or Europe, or willing to settle in the UK.',
-    photoPrivacy: 'protected',
+    photoPrivacy: 'public',
+    photoUrl: IMG_BRIDE_LONDON_SCIENTIST,
     isVerified: true,
-    isFeatured: false,
+    isFeatured: true,
     status: 'active',
     isCatalog: true,
   },
@@ -337,9 +346,10 @@ export const SAMPLE_PROFILES: PublicProfile[] = [
       'Australian citizen working as an engineering project manager in Melbourne. Parents reside in Gulshan, Dhaka. Looking for a warm, educated life partner.',
     partnerExpectation:
       'Educated, family-minded bride (24–28), comfortable relocating to Melbourne or already in Australia.',
-    photoPrivacy: 'members',
+    photoPrivacy: 'public',
+    photoUrl: IMG_GROOM_MELBOURNE_MGR,
     isVerified: true,
-    isFeatured: false,
+    isFeatured: true,
     status: 'active',
     isCatalog: true,
   },
@@ -370,7 +380,8 @@ export const SAMPLE_PROFILES: PublicProfile[] = [
       'Responsible entrepreneur managing established family enterprises in Dhaka. Seeking a compassionate partner for a fresh, peaceful chapter together.',
     partnerExpectation:
       'Caring, honest bride (25–32), never married or divorced, valuing family harmony.',
-    photoPrivacy: 'members',
+    photoPrivacy: 'public',
+    photoUrl: IMG_GROOM_DHAKA_DIRECTOR,
     isVerified: true,
     isFeatured: false,
     status: 'active',
@@ -403,7 +414,8 @@ export const SAMPLE_PROFILES: PublicProfile[] = [
       'Compassionate public health specialist working with an international NGO in Dhaka. Active in community service and music.',
     partnerExpectation:
       'Respectful, educated Christian groom (27–33) with stable career in Bangladesh or abroad.',
-    photoPrivacy: 'protected',
+    photoPrivacy: 'public',
+    photoUrl: IMG_BRIDE_DHAKA_HEALTH,
     isVerified: true,
     isFeatured: false,
     status: 'active',

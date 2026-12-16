@@ -17,6 +17,9 @@ import { parseNaturalLanguageQuery } from './utils/naturalSearch';
 const AdminPanel = lazy(() =>
   import('./components/AdminPanel').then((m) => ({ default: m.AdminPanel })),
 );
+const AuthPage = lazy(() =>
+  import('./components/AuthPage').then((m) => ({ default: m.AuthPage })),
+);
 const BiodataMaker = lazy(() =>
   import('./components/BiodataMaker').then((m) => ({ default: m.BiodataMaker })),
 );
@@ -48,10 +51,11 @@ function ViewFallback({ isBn }: { isBn: boolean }) {
 }
 
 function BorbodhuAppShell() {
-  const { lang, user, profiles, toast, clearToast, signIn } = useMatrimony();
+  const { lang, user, profiles, toast, clearToast, signIn, registerAuthNavigator } = useMatrimony();
   const [activeView, setActiveView] = useState<AppView>(() =>
     window.location.hash === '#admin' ? 'admin' : 'home',
   );
+  const [authPageMode, setAuthPageMode] = useState<'login' | 'register'>('login');
   const [filters, setFilters] = useState<SearchFilters>(DEFAULT_FILTERS);
   const deferredFilters = useDeferredValue(filters);
   const [selectedProfile, setSelectedProfile] = useState<PublicProfile | null>(null);
@@ -77,6 +81,14 @@ function BorbodhuAppShell() {
     }
     window.scrollTo({ top: 0, behavior: 'auto' });
   }, []);
+
+  useEffect(() => {
+    registerAuthNavigator((mode) => {
+      setSelectedProfile(null);
+      setAuthPageMode(mode);
+      navigateTo('auth');
+    });
+  }, [registerAuthNavigator, navigateTo]);
 
   const filteredProfiles = useMemo(() => {
     const parsedNatural = parseNaturalLanguageQuery(deferredFilters.naturalQuery);
@@ -227,6 +239,8 @@ function BorbodhuAppShell() {
             />
             <ProfileDirectory
               profiles={filteredProfiles}
+              filters={filters}
+              onChangeFilters={setFilters}
               onSelectProfile={setSelectedProfile}
               onResetFilters={handleResetFilters}
               hasActiveFilters={hasActiveFilters}
@@ -258,11 +272,20 @@ function BorbodhuAppShell() {
             />
           </Suspense>
         )}
+
+        {activeView === 'auth' && (
+          <Suspense fallback={<ViewFallback isBn={lang === 'bn'} />}>
+            <AuthPage
+              initialMode={authPageMode}
+              onSuccess={handleOpenDashboard}
+              onBackHome={handleExitAdmin}
+              onGoToAssisted={handleOpenAssisted}
+            />
+          </Suspense>
+        )}
       </main>
 
-      <div className="pb-28 md:pb-16">
-        <Footer onNavigate={navigateTo} onQuickFilter={handleFooterQuickFilter} />
-      </div>
+      <Footer onNavigate={navigateTo} onQuickFilter={handleFooterQuickFilter} />
 
       {/* Compact Floating Bottom App Install Prompt */}
       <PWAInstallBar />
@@ -303,11 +326,13 @@ function BorbodhuAppShell() {
             if (user) {
               navigateTo('dashboard');
             } else {
-              void signIn();
+              void signIn('login');
             }
           }}
           className={`flex flex-col items-center justify-center gap-0.5 text-[10px] transition-colors cursor-pointer ${
-            activeView === 'dashboard' ? 'text-[#FDE047] font-bold' : 'text-blue-200 font-medium'
+            activeView === 'dashboard' || activeView === 'auth'
+              ? 'text-[#FDE047] font-bold'
+              : 'text-blue-200 font-medium'
           }`}
         >
           <UserCircle className="w-5 h-5" />
