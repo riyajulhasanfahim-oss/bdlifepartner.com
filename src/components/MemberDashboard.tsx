@@ -10,8 +10,17 @@ import {
   X,
 } from 'lucide-react';
 import { useMatrimony, type ProfileFormPayload } from '../context/MatrimonyContext';
-import { BANGLADESH_DISTRICTS_DIVISIONS } from '../data/bilingual';
+import {
+  AGE_MAX,
+  AGE_MIN,
+  AGE_OPTIONS,
+  BANGLADESH_DISTRICTS,
+  BANGLADESH_DISTRICTS_DIVISIONS,
+  toBanglaDigits,
+  translateDistrict,
+} from '../data/bilingual';
 import type { PublicProfile } from '../types/matrimony';
+import { ProfileAvatar } from './ProfileAvatar';
 
 interface MemberDashboardProps {
   onSelectProfile: (profile: PublicProfile) => void;
@@ -54,7 +63,7 @@ export function MemberDashboard({
   const [form, setForm] = useState<ProfileFormPayload>({
     gender: 'bride',
     managedBy: 'father',
-    age: 25,
+    age: 18,
     height: `5'4"`,
     religion: 'Muslim',
     sectOrCaste: 'Sunni',
@@ -74,6 +83,7 @@ export function MemberDashboard({
     aboutSummary: '',
     partnerExpectation: '',
     photoPrivacy: 'protected',
+    photoUrl: '',
     status: 'active',
     fullName: '',
     guardianName: '',
@@ -88,7 +98,7 @@ export function MemberDashboard({
       setForm({
         gender: myProfile.gender,
         managedBy: myProfile.managedBy,
-        age: myProfile.age,
+        age: Math.min(AGE_MAX, Math.max(AGE_MIN, myProfile.age)),
         height: myProfile.height,
         religion: myProfile.religion,
         sectOrCaste: myProfile.sectOrCaste || '',
@@ -108,6 +118,7 @@ export function MemberDashboard({
         aboutSummary: myProfile.aboutSummary,
         partnerExpectation: myProfile.partnerExpectation || '',
         photoPrivacy: myProfile.photoPrivacy,
+        photoUrl: myProfile.photoUrl || '',
         status: myProfile.status,
         fullName: myPrivateContact?.fullName || user?.displayName || '',
         guardianName: myPrivateContact?.guardianName || '',
@@ -223,29 +234,32 @@ export function MemberDashboard({
     <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
       {/* Top Account Strip */}
       <div className="bg-white border border-[#DCE4F0] border-t-4 border-t-[#FACC15] rounded-xl p-6 flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div>
-          <p className="text-xs font-medium text-[#64748B]">
-            {lang === 'bn' ? 'সদস্য অ্যাকাউন্ট' : 'Member Account'}
-          </p>
-          <h1 className="text-2xl font-bold text-[#0F172A]">{user.displayName || user.email}</h1>
-          <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[#475569]">
-            <span>{user.email}</span>
-            <span aria-hidden="true">·</span>
-            <span className="font-mono-tabular font-semibold text-[#1E3A8A]">
-              {myProfile ? myProfile.profileCode : lang === 'bn' ? 'বায়োডাটা অপ্রকাশিত' : 'No Biodata Yet'}
-            </span>
-            <span aria-hidden="true">·</span>
-            <span>
-              {lang === 'bn' ? 'প্ল্যান:' : 'Plan:'}{' '}
-              <strong className="text-[#0F172A] uppercase">
-                {(account?.membershipPlan || 'free').replace('_', ' ')}
-              </strong>
-            </span>
-            <span aria-hidden="true">·</span>
-            <span className="font-mono-tabular">
-              {lang === 'bn' ? 'কন্টাক্ট ক্রেডিট:' : 'Credits:'}{' '}
-              <strong className="text-[#0F172A]">{account?.contactCredits ?? 0}</strong>
-            </span>
+        <div className="flex items-center gap-4">
+          <ProfileAvatar gender={form.gender} size="md" />
+          <div>
+            <p className="text-xs font-medium text-[#64748B]">
+              {lang === 'bn' ? 'সদস্য অ্যাকাউন্ট' : 'Member Account'}
+            </p>
+            <h1 className="text-2xl font-bold text-[#0F172A]">{user.displayName || user.email}</h1>
+            <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[#475569]">
+              <span>{user.email}</span>
+              <span aria-hidden="true">·</span>
+              <span className="font-mono-tabular font-semibold text-[#1E3A8A]">
+                {myProfile ? myProfile.profileCode : lang === 'bn' ? 'বায়োডাটা অপ্রকাশিত' : 'No Biodata Yet'}
+              </span>
+              <span aria-hidden="true">·</span>
+              <span>
+                {lang === 'bn' ? 'প্ল্যান:' : 'Plan:'}{' '}
+                <strong className="text-[#0F172A] uppercase">
+                  {(account?.membershipPlan || 'free').replace('_', ' ')}
+                </strong>
+              </span>
+              <span aria-hidden="true">·</span>
+              <span className="font-mono-tabular">
+                {lang === 'bn' ? 'কন্টাক্ট ক্রেডিট:' : 'Credits:'}{' '}
+                <strong className="text-[#0F172A]">{account?.contactCredits ?? 0}</strong>
+              </span>
+            </div>
           </div>
         </div>
 
@@ -366,17 +380,19 @@ export function MemberDashboard({
 
             <div>
               <label className="block text-xs font-medium text-[#475569] mb-1">
-                {lang === 'bn' ? 'বয়স (বছর)' : 'Age'}
+                {lang === 'bn' ? 'বয়স (১৮–৬০ বছর)' : 'Age (18–60)'}
               </label>
-              <input
-                type="number"
-                required
-                min={18}
-                max={75}
+              <select
                 value={form.age}
                 onChange={(e) => setForm({ ...form, age: Number(e.target.value) })}
                 className="w-full px-3 py-2 border border-[#C7D3E6] rounded-lg font-mono-tabular"
-              />
+              >
+                {AGE_OPTIONS.map((ageVal) => (
+                  <option key={ageVal} value={ageVal}>
+                    {lang === 'bn' ? `${toBanglaDigits(ageVal)} বছর` : `${ageVal} years`}
+                  </option>
+                ))}
+              </select>
             </div>
 
             <div>
@@ -521,7 +537,7 @@ export function MemberDashboard({
 
             <div>
               <label className="block text-xs font-medium text-[#475569] mb-1">
-                {lang === 'bn' ? 'নিজ জেলা' : 'Home District'}
+                {lang === 'bn' ? 'নিজ জেলা (৬৪ জেলা)' : 'Home District (64 Districts)'}
               </label>
               <select
                 value={form.homeDistrict}
@@ -535,9 +551,9 @@ export function MemberDashboard({
                 }}
                 className="w-full px-3 py-2 border border-[#C7D3E6] rounded-lg"
               >
-                {Object.keys(BANGLADESH_DISTRICTS_DIVISIONS).map((dist) => (
+                {BANGLADESH_DISTRICTS.map((dist) => (
                   <option key={dist} value={dist}>
-                    {dist}
+                    {translateDistrict(dist, lang)}
                   </option>
                 ))}
               </select>
@@ -572,30 +588,6 @@ export function MemberDashboard({
                 placeholder="Bangladesh / USA / UK / Canada"
                 className="w-full px-3 py-2 border border-[#C7D3E6] rounded-lg"
               />
-            </div>
-
-            <div>
-              <label className="block text-xs font-medium text-[#475569] mb-1">
-                {lang === 'bn' ? 'ছবির গোপনীয়তা' : 'Photo Privacy'}
-              </label>
-              <select
-                value={form.photoPrivacy}
-                onChange={(e) =>
-                  setForm({
-                    ...form,
-                    photoPrivacy: e.target.value as ProfileFormPayload['photoPrivacy'],
-                  })
-                }
-                className="w-full px-3 py-2 border border-[#C7D3E6] rounded-lg"
-              >
-                <option value="protected">
-                  {lang === 'bn' ? 'সুরক্ষিত (অনুমতি সাপেক্ষে)' : 'Protected (Unlock/Approval Only)'}
-                </option>
-                <option value="members">
-                  {lang === 'bn' ? 'শুধু নিবন্ধিত সদস্য' : 'Registered Members Only'}
-                </option>
-                <option value="public">{lang === 'bn' ? 'সবার জন্য উন্মুক্ত' : 'Public'}</option>
-              </select>
             </div>
 
             <div>

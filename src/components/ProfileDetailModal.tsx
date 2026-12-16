@@ -5,7 +5,6 @@ import {
   Flag,
   Heart,
   KeyRound,
-  Lock,
   Mail,
   MapPin,
   MessageSquare,
@@ -16,12 +15,14 @@ import {
 } from 'lucide-react';
 import { useMatrimony } from '../context/MatrimonyContext';
 import {
+  translateDistrict,
   translateGender,
   translateManagedBy,
   translateMaritalStatus,
   translateReligion,
 } from '../data/bilingual';
 import type { PrivateContact, PublicProfile } from '../types/matrimony';
+import { ProfileAvatar } from './ProfileAvatar';
 
 interface ProfileDetailModalProps {
   profile: PublicProfile | null;
@@ -88,11 +89,6 @@ export function ProfileDetailModal({
 
   const isShortlisted = shortlists.some((s) => s.profileId === profile.id);
   const interestSent = sentInterests.some((i) => i.toProfileId === profile.id);
-  const canShowPhoto =
-    Boolean(profile.photoUrl) &&
-    (profile.photoPrivacy === 'public' ||
-      (profile.photoPrivacy === 'members' && Boolean(user)) ||
-      isUnlocked);
 
   const handleUnlock = async () => {
     if (!user) {
@@ -197,30 +193,22 @@ export function ProfileDetailModal({
         {/* Modal Body */}
         <div className="p-6 overflow-y-auto space-y-6">
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-            {/* Left Portrait Column */}
+            {/* Left Circular Profile Icon Column */}
             <div className="space-y-4">
-              <div className="aspect-[3/4] rounded-xl overflow-hidden bg-[#EEF3FA] border border-[#DCE4F0]">
-                {canShowPhoto && profile.photoUrl ? (
-                  <img
-                    src={profile.photoUrl}
-                    alt={`${profile.profileCode} portrait`}
-                    referrerPolicy="no-referrer"
-                    className="w-full h-full object-cover object-top"
-                  />
-                ) : (
-                  <div className="w-full h-full flex flex-col items-center justify-center p-6 text-center">
-                    <div className="w-12 h-12 rounded-full bg-white border border-[#C7D3E6] flex items-center justify-center mb-3 text-[#1E3A8A]">
-                      <Lock className="w-5 h-5" aria-hidden="true" />
-                    </div>
-                    <p className="text-sm font-semibold text-[#0F172A]">
-                      {lang === 'bn' ? 'ছবি সুরক্ষিত' : 'Photo Protected'}
-                    </p>
-                    <p className="mt-1 text-xs text-[#475569]">
-                      {lang === 'bn'
-                        ? 'সদস্যের গোপনীয়তা সেটিংস অনুযায়ী ছবি সীমাবদ্ধ রাখা হয়েছে।'
-                        : 'Restricted according to member photo privacy controls.'}
-                    </p>
-                  </div>
+              <div className="rounded-2xl bg-gradient-to-b from-[#EFF6FF] via-[#F8FAFF] to-white border border-[#DCE4F0] py-7 px-5 flex flex-col items-center justify-center text-center">
+                <ProfileAvatar gender={profile.gender} size="xl" />
+                <p className="mt-4 font-mono-tabular text-base font-extrabold text-[#163B9E]">
+                  {profile.profileCode}
+                </p>
+                <p className="mt-0.5 text-xs font-semibold text-[#475569]">
+                  {translateGender(profile.gender, lang)} · {profile.age}{' '}
+                  {lang === 'bn' ? 'বছর' : 'yrs'}
+                </p>
+                {profile.isVerified && (
+                  <span className="mt-2.5 inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#15803D] text-white text-[11px] font-bold">
+                    <ShieldCheck className="w-3.5 h-3.5" aria-hidden="true" />
+                    {lang === 'bn' ? 'যাচাইকৃত প্রোফাইল' : 'Verified Profile'}
+                  </span>
                 )}
               </div>
 
@@ -584,7 +572,8 @@ export function ProfileDetailModal({
                     <div className="flex justify-between gap-2">
                       <dt className="text-[#64748B]">{lang === 'bn' ? 'নিজ জেলা / বিভাগ' : 'Home District'}</dt>
                       <dd className="font-medium text-[#0F172A] text-right">
-                        {profile.homeDistrict}, {profile.division}
+                        {translateDistrict(profile.homeDistrict, lang)},{' '}
+                        {translateDistrict(profile.division, lang)}
                       </dd>
                     </div>
                     <div className="flex justify-between gap-2">

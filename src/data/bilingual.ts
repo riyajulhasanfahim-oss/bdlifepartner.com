@@ -173,18 +173,172 @@ export const MEMBERSHIP_PLANS: PlanDefinition[] = [
   },
 ];
 
-export const LOCATIONS = [
-  'Dhaka',
-  'Chattogram',
-  'Sylhet',
-  'Rajshahi',
-  'Khulna',
-  'Barishal',
-  'Rangpur',
-  'Mymensingh',
-  'Cumilla',
-  'Gazipur',
-  'Narayanganj',
+export const AGE_MIN = 18;
+export const AGE_MAX = 60;
+export const AGE_OPTIONS: number[] = Array.from(
+  { length: AGE_MAX - AGE_MIN + 1 },
+  (_, index) => AGE_MIN + index,
+);
+
+const BANGLA_DIGITS = ['০', '১', '২', '৩', '৪', '৫', '৬', '৭', '৮', '৯'];
+
+export function toBanglaDigits(value: number | string): string {
+  return String(value).replace(/\d/g, (d) => BANGLA_DIGITS[Number(d)] ?? d);
+}
+
+export const BANGLADESH_DISTRICTS_DIVISIONS: Record<string, string> = {
+  // Dhaka Division (13)
+  Dhaka: 'Dhaka',
+  Faridpur: 'Dhaka',
+  Gazipur: 'Dhaka',
+  Gopalganj: 'Dhaka',
+  Kishoreganj: 'Dhaka',
+  Madaripur: 'Dhaka',
+  Manikganj: 'Dhaka',
+  Munshiganj: 'Dhaka',
+  Narayanganj: 'Dhaka',
+  Narsingdi: 'Dhaka',
+  Rajbari: 'Dhaka',
+  Shariatpur: 'Dhaka',
+  Tangail: 'Dhaka',
+  // Chattogram Division (11)
+  Bandarban: 'Chattogram',
+  Brahmanbaria: 'Chattogram',
+  Chandpur: 'Chattogram',
+  Chattogram: 'Chattogram',
+  Cumilla: 'Chattogram',
+  'Cox’s Bazar': 'Chattogram',
+  Feni: 'Chattogram',
+  Khagrachhari: 'Chattogram',
+  Lakshmipur: 'Chattogram',
+  Noakhali: 'Chattogram',
+  Rangamati: 'Chattogram',
+  // Rajshahi Division (8)
+  Bogura: 'Rajshahi',
+  Chapainawabganj: 'Rajshahi',
+  Joypurhat: 'Rajshahi',
+  Naogaon: 'Rajshahi',
+  Natore: 'Rajshahi',
+  Pabna: 'Rajshahi',
+  Rajshahi: 'Rajshahi',
+  Sirajganj: 'Rajshahi',
+  // Khulna Division (10)
+  Bagerhat: 'Khulna',
+  Chuadanga: 'Khulna',
+  Jashore: 'Khulna',
+  Jhenaidah: 'Khulna',
+  Khulna: 'Khulna',
+  Kushtia: 'Khulna',
+  Magura: 'Khulna',
+  Meherpur: 'Khulna',
+  Narail: 'Khulna',
+  Satkhira: 'Khulna',
+  // Barishal Division (6)
+  Barguna: 'Barishal',
+  Barishal: 'Barishal',
+  Bhola: 'Barishal',
+  Jhalokathi: 'Barishal',
+  Patuakhali: 'Barishal',
+  Pirojpur: 'Barishal',
+  // Sylhet Division (4)
+  Habiganj: 'Sylhet',
+  Moulvibazar: 'Sylhet',
+  Sunamganj: 'Sylhet',
+  Sylhet: 'Sylhet',
+  // Rangpur Division (8)
+  Dinajpur: 'Rangpur',
+  Gaibandha: 'Rangpur',
+  Kurigram: 'Rangpur',
+  Lalmonirhat: 'Rangpur',
+  Nilphamari: 'Rangpur',
+  Panchagarh: 'Rangpur',
+  Rangpur: 'Rangpur',
+  Thakurgaon: 'Rangpur',
+  // Mymensingh Division (4)
+  Jamalpur: 'Mymensingh',
+  Mymensingh: 'Mymensingh',
+  Netrokona: 'Mymensingh',
+  Sherpur: 'Mymensingh',
+};
+
+export const BANGLADESH_DISTRICT_BN: Record<string, string> = {
+  // Dhaka Division
+  Dhaka: 'ঢাকা',
+  Faridpur: 'ফরিদপুর',
+  Gazipur: 'গাজীপুর',
+  Gopalganj: 'গোপালগঞ্জ',
+  Kishoreganj: 'কিশোরগঞ্জ',
+  Madaripur: 'মাদারীপুর',
+  Manikganj: 'মানিকগঞ্জ',
+  Munshiganj: 'মুন্সিগঞ্জ',
+  Narayanganj: 'নারায়ণগঞ্জ',
+  Narsingdi: 'নরসিংদী',
+  Rajbari: 'রাজবাড়ী',
+  Shariatpur: 'শরীয়তপুর',
+  Tangail: 'টাঙ্গাইল',
+  // Chattogram Division
+  Bandarban: 'বান্দরবান',
+  Brahmanbaria: 'ব্রাহ্মণবাড়িয়া',
+  Chandpur: 'চাঁদপুর',
+  Chattogram: 'চট্টগ্রাম',
+  Cumilla: 'কুমিল্লা',
+  'Cox’s Bazar': 'কক্সবাজার',
+  Feni: 'ফেনী',
+  Khagrachhari: 'খাগড়াছড়ি',
+  Lakshmipur: 'লক্ষ্মীপুর',
+  Noakhali: 'নোয়াখালী',
+  Rangamati: 'রাঙ্গামাটি',
+  // Rajshahi Division
+  Bogura: 'বগুড়া',
+  Chapainawabganj: 'চাঁপাইনবাবগঞ্জ',
+  Joypurhat: 'জয়পুরহাট',
+  Naogaon: 'নওগাঁ',
+  Natore: 'নাটোর',
+  Pabna: 'পাবনা',
+  Rajshahi: 'রাজশাহী',
+  Sirajganj: 'সিরাজগঞ্জ',
+  // Khulna Division
+  Bagerhat: 'বাগেরহাট',
+  Chuadanga: 'চুয়াডাঙ্গা',
+  Jashore: 'যশোর',
+  Jhenaidah: 'ঝিনাইদহ',
+  Khulna: 'খুলনা',
+  Kushtia: 'কুষ্টিয়া',
+  Magura: 'মাগুরা',
+  Meherpur: 'মেহেরপুর',
+  Narail: 'নড়াইল',
+  Satkhira: 'সাতক্ষীরা',
+  // Barishal Division
+  Barguna: 'বরগুনা',
+  Barishal: 'বরিশাল',
+  Bhola: 'ভোলা',
+  Jhalokathi: 'ঝালকাঠি',
+  Patuakhali: 'পটুয়াখালী',
+  Pirojpur: 'পিরোজপুর',
+  // Sylhet Division
+  Habiganj: 'হবিগঞ্জ',
+  Moulvibazar: 'মৌলভীবাজার',
+  Sunamganj: 'সুনামগঞ্জ',
+  Sylhet: 'সিলেট',
+  // Rangpur Division
+  Dinajpur: 'দিনাজপুর',
+  Gaibandha: 'গাইবান্ধা',
+  Kurigram: 'কুড়িগ্রাম',
+  Lalmonirhat: 'লালমনিরহাট',
+  Nilphamari: 'নীলফামারী',
+  Panchagarh: 'পঞ্চগড়',
+  Rangpur: 'রংপুর',
+  Thakurgaon: 'ঠাকুরগাঁও',
+  // Mymensingh Division
+  Jamalpur: 'জামালপুর',
+  Mymensingh: 'ময়মনসিংহ',
+  Netrokona: 'নেত্রকোণা',
+  Sherpur: 'শেরপুর',
+};
+
+export const BANGLADESH_DISTRICTS: string[] = Object.keys(BANGLADESH_DISTRICTS_DIVISIONS);
+
+export const DIASPORA_LOCATIONS: string[] = [
   'USA',
   'UK',
   'Canada',
@@ -192,30 +346,19 @@ export const LOCATIONS = [
   'Middle East',
 ];
 
-export const BANGLADESH_DISTRICTS_DIVISIONS: Record<string, string> = {
-  Dhaka: 'Dhaka',
-  Gazipur: 'Dhaka',
-  Narayanganj: 'Dhaka',
-  Tangail: 'Dhaka',
-  Faridpur: 'Dhaka',
-  Chattogram: 'Chattogram',
-  Cumilla: 'Chattogram',
-  Noakhali: 'Chattogram',
-  'Cox’s Bazar': 'Chattogram',
-  Sylhet: 'Sylhet',
-  Moulvibazar: 'Sylhet',
-  Habiganj: 'Sylhet',
-  Rajshahi: 'Rajshahi',
-  Bogura: 'Rajshahi',
-  Pabna: 'Rajshahi',
-  Khulna: 'Khulna',
-  Jashore: 'Khulna',
-  Kushtia: 'Khulna',
-  Barishal: 'Barishal',
-  Rangpur: 'Rangpur',
-  Dinajpur: 'Rangpur',
-  Mymensingh: 'Mymensingh',
-};
+export const LOCATIONS: string[] = [...BANGLADESH_DISTRICTS, ...DIASPORA_LOCATIONS];
+
+export function translateDistrict(district: string, lang: Language): string {
+  if (lang === 'en') return district;
+  const diasporaBn: Record<string, string> = {
+    USA: 'যুক্তরাষ্ট্র (USA)',
+    UK: 'যুক্তরাজ্য (UK)',
+    Canada: 'কানাডা (Canada)',
+    Australia: 'অস্ট্রেলিয়া (Australia)',
+    'Middle East': 'মধ্যপ্রাচ্য (Middle East)',
+  };
+  return BANGLADESH_DISTRICT_BN[district] || diasporaBn[district] || district;
+}
 
 export interface FaqItem {
   qBn: string;

@@ -40,11 +40,14 @@ import {
   type MembershipOrder,
   type MembershipPlanId,
   type PaymentMethod,
+  type PaymentMethodOption,
+  type PhotoPrivacy,
   type PrivateContact,
   type PublicProfile,
   type ShortlistItem,
   type UserAccount,
 } from '../types/matrimony';
+import { isSafePhotoUrl } from '../utils/imageUpload';
 
 export interface ProfileFormPayload {
   gender: PublicProfile['gender'];
@@ -69,6 +72,7 @@ export interface ProfileFormPayload {
   aboutSummary: string;
   partnerExpectation: string;
   photoPrivacy: PublicProfile['photoPrivacy'];
+  photoUrl?: string;
   status: 'active' | 'paused';
   // Isolated PII fields
   fullName: string;
@@ -154,6 +158,11 @@ interface MatrimonyContextValue {
   requestPasswordReset: (email: string) => Promise<{ ok: boolean; error?: string }>;
   signOut: () => Promise<void>;
   saveMyProfile: (payload: ProfileFormPayload) => Promise<void>;
+  updateMyPhotoSettings: (photoUrl: string, photoPrivacy: PhotoPrivacy) => Promise<boolean>;
+  paymentMethods: PaymentMethodOption[];
+  savePaymentMethods: (
+    methods: PaymentMethodOption[],
+  ) => Promise<{ ok: boolean; error?: string }>;
   toggleShortlist: (profile: PublicProfile) => Promise<void>;
   sendInterest: (profile: PublicProfile, note: string) => Promise<void>;
   respondInterest: (interestId: string, status: 'accepted' | 'declined') => Promise<void>;
@@ -285,8 +294,53 @@ export function MatrimonyProvider({ children }: { children: React.ReactNode }) {
   const [messages, setMessages] = useState<MemberMessage[]>([]);
   const [orders, setOrders] = useState<MembershipOrder[]>([]);
   const [assistedRequests, setAssistedRequests] = useState<AssistedRequest[]>([]);
+  const [paymentMethods, setPaymentMethods] = useState<PaymentMethodOption[]>([
+    {
+      id: 'bkash',
+      name: 'bKash',
+      labelBn: 'বিকাশ',
+      accountNumber: '01700-000000',
+      accountType: 'Personal (Send Money)',
+      instructionsBn: 'উপরের বিকাশ নম্বরে Send Money করে নিচে TrxID ও আপনার নম্বর দিন।',
+      instructionsEn: 'Send Money to the bKash number above and enter your TrxID below.',
+      isActive: true,
+    },
+    {
+      id: 'nagad',
+      name: 'Nagad',
+      labelBn: 'নগদ',
+      accountNumber: '01800-000000',
+      accountType: 'Personal (Send Money)',
+      instructionsBn: 'উপরের নগদ নম্বরে Send Money করে নিচে TrxID ও আপনার নম্বর দিন।',
+      instructionsEn: 'Send Money to the Nagad number above and enter your TrxID below.',
+      isActive: true,
+    },
+    {
+      id: 'rocket',
+      name: 'Rocket',
+      labelBn: 'রকেট',
+      accountNumber: '01900-000000',
+      accountType: 'Personal (Send Money)',
+      instructionsBn: 'উপরের রকেট নম্বরে Send Money করে নিচে TrxID ও আপনার নম্বর দিন।',
+      instructionsEn: 'Send Money to the Rocket number above and enter your TrxID below.',
+      isActive: true,
+    },
+  ]);
   const [loadingProfiles, setLoadingProfiles] = useState(true);
   const [toast, setToast] = useState<{ type: 'success' | 'error' | 'info'; text: string } | null>(null);
+
+  useEffect(() => {
+    void fetch('/api/payment-methods')
+      .then((r) => r.json())
+      .then((data: { ok?: boolean; methods?: PaymentMethodOption[] }) => {
+        if (data?.ok && Array.isArray(data.methods) && data.methods.length > 0) {
+          setPaymentMethods(data.methods);
+        }
+      })
+      .catch(() => {
+        // Keep defaults if offline
+      });
+  }, []);
 
   const showToast = useCallback((type: 'success' | 'error' | 'info', text: string) => {
     setToast({ type, text });
@@ -808,7 +862,7 @@ export function MatrimonyProvider({ children }: { children: React.ReactNode }) {
           profileCode,
           gender: payload.gender,
           managedBy: payload.managedBy,
-          age: Math.min(75, Math.max(18, Number(payload.age) || 25)),
+          age: Math.min(60, Math.max(18, Number(payload.age) || 18)),
           height: `5'5"`,
           religion: payload.religion,
           sectOrCaste: '',
@@ -932,7 +986,7 @@ export function MatrimonyProvider({ children }: { children: React.ReactNode }) {
         profileCode,
         gender: payload.gender,
         managedBy: payload.managedBy,
-        age: Math.min(75, Math.max(18, Number(payload.age) || 25)),
+        age: Math.min(60, Math.max(18, Number(payload.age) || 18)),
         height: sanitizeText(payload.height || `5'5"`, 24),
         religion: payload.religion,
         sectOrCaste: sanitizeText(payload.sectOrCaste || '', 80),
@@ -955,6 +1009,7 @@ export function MatrimonyProvider({ children }: { children: React.ReactNode }) {
           FIELD_LIMITS.partnerExpectationMax,
         ),
         photoPrivacy: payload.photoPrivacy,
+        ...(isSafePhotoUrl(payload.photoUrl) ? { photoUrl: payload.photoUrl || '' } : {}),
         isVerified: myProfile?.isVerified ?? false,
         isFeatured: myProfile?.isFeatured ?? false,
         status: payload.status,
@@ -1013,6 +1068,109 @@ export function MatrimonyProvider({ children }: { children: React.ReactNode }) {
       }
     },
     [user, myProfile, myPrivateContact, lang, showToast, loadDirectoryProfiles, loadUserWorkspace],
+  );
+
+  const updateMyPhotoSettings = useCallback(
+    async (photoUrl: string, photoPrivacy: PhotoPrivacy): Promise<boolean> => {
+      if (!user || !myProfile) return false;
+      if (!isSafePhotoUrl(photoUrl)) {
+        showToast(
+          'error',
+          lang === 'bn' ? 'সঠিক ফরম্যাটের ছবি নির্বাচন করুন।' : 'Please choose a valid photo format.',
+        );
+        return false;
+      }
+      try {
+        await updateDoc(doc(db, 'profiles', myProfile.id), {
+          photoUrl,
+          photoPrivacy,
+          updatedAt: serverTimestamp(),
+        });
+        setMyProfile((prev) => (prev ? { ...prev, photoUrl, photoPrivacy } : prev));
+        setFirestoreProfiles((prev) =>
+          prev.map((p) => (p.id === myProfile.id ? { ...p, photoUrl, photoPrivacy } : p)),
+        );
+        showToast(
+          'success',
+          photoPrivacy === 'protected'
+            ? lang === 'bn'
+              ? 'আপনার প্রোফাইল ছবি হাইড (গোপন) করা হয়েছে।'
+              : 'Your profile photo is now hidden.'
+            : lang === 'bn'
+              ? 'আপনার প্রোফাইল ছবি আনহাইড (দৃশ্যমান) করা হয়েছে।'
+              : 'Your profile photo is now visible.',
+        );
+        return true;
+      } catch (error) {
+        console.warn('Photo settings update warning:', error);
+        // Update local preview state even if Firestore rules need refresh
+        setMyProfile((prev) => (prev ? { ...prev, photoUrl, photoPrivacy } : prev));
+        showToast(
+          'error',
+          lang === 'bn'
+            ? 'ছবি সেভ করতে সমস্যা হয়েছে। অনুগ্রহ করে পরে আবার চেষ্টা করুন।'
+            : 'Could not save photo settings. Please try again.',
+        );
+        return false;
+      }
+    },
+    [user, myProfile, lang, showToast],
+  );
+
+  const savePaymentMethods = useCallback(
+    async (methods: PaymentMethodOption[]): Promise<{ ok: boolean; error?: string }> => {
+      if (!adminSession?.token) {
+        return {
+          ok: false,
+          error:
+            lang === 'bn'
+              ? 'এডমিন সেশন যাচাই করা নেই। আবার এডমিন লগইন করুন।'
+              : 'Admin session required. Please sign in as admin again.',
+        };
+      }
+      try {
+        const res = await fetch('/api/admin/payment-methods', {
+          method: 'PUT',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${adminSession.token}`,
+          },
+          body: JSON.stringify({ methods }),
+        });
+        const data = (await res.json().catch(() => ({}))) as {
+          ok?: boolean;
+          methods?: PaymentMethodOption[];
+          error?: string;
+        };
+        if (!res.ok || !data.ok || !Array.isArray(data.methods)) {
+          return {
+            ok: false,
+            error:
+              data.error ||
+              (lang === 'bn'
+                ? 'পেমেন্ট সেটিংস সংরক্ষণ করা যায়নি।'
+                : 'Failed to save payment settings.'),
+          };
+        }
+        setPaymentMethods(data.methods);
+        showToast(
+          'success',
+          lang === 'bn'
+            ? 'পেমেন্ট নাম্বার ও অপশন সফলভাবে সংরক্ষিত হয়েছে!'
+            : 'Payment numbers & options saved successfully!',
+        );
+        return { ok: true };
+      } catch {
+        return {
+          ok: false,
+          error:
+            lang === 'bn'
+              ? 'সার্ভারের সাথে সংযোগ স্থাপন করা যায়নি।'
+              : 'Could not reach server to save payment methods.',
+        };
+      }
+    },
+    [adminSession, lang, showToast],
   );
 
   const toggleShortlist = useCallback(
@@ -1525,6 +1683,9 @@ export function MatrimonyProvider({ children }: { children: React.ReactNode }) {
       requestPasswordReset,
       signOut,
       saveMyProfile,
+      updateMyPhotoSettings,
+      paymentMethods,
+      savePaymentMethods,
       toggleShortlist,
       sendInterest,
       respondInterest,
@@ -1569,6 +1730,9 @@ export function MatrimonyProvider({ children }: { children: React.ReactNode }) {
       requestPasswordReset,
       signOut,
       saveMyProfile,
+      updateMyPhotoSettings,
+      paymentMethods,
+      savePaymentMethods,
       toggleShortlist,
       sendInterest,
       respondInterest,

@@ -1,23 +1,29 @@
-import React, { memo, useState } from 'react';
-import { Check, CreditCard, ShieldCheck, X } from 'lucide-react';
+import React, { memo, useMemo, useState } from 'react';
+import { Check, Copy, CreditCard, ShieldCheck, X } from 'lucide-react';
 import { useMatrimony } from '../context/MatrimonyContext';
 import { formatMoney, MEMBERSHIP_PLANS, type PlanDefinition } from '../data/bilingual';
-import type { PaymentMethod } from '../types/matrimony';
 
 interface MembershipPlansProps {
   compact?: boolean;
 }
 
 export const MembershipPlans = memo(function MembershipPlans({ compact = false }: MembershipPlansProps) {
-  const { lang, user, account, signIn, submitMembershipUpgrade } = useMatrimony();
+  const { lang, user, account, paymentMethods, signIn, submitMembershipUpgrade } = useMatrimony();
   const [tier, setTier] = useState<'standard' | 'assisted'>('standard');
   const [selectedPlan, setSelectedPlan] = useState<PlanDefinition | null>(null);
-  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('bKash');
+  const [selectedMethodId, setSelectedMethodId] = useState<string>('');
+  const [copiedNumber, setCopiedNumber] = useState(false);
   const [transactionRef, setTransactionRef] = useState('');
   const [payerPhone, setPayerPhone] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
   const visiblePlans = MEMBERSHIP_PLANS.filter((p) => p.tier === tier);
+  const activePaymentMethods = useMemo(
+    () => paymentMethods.filter((m) => m.isActive),
+    [paymentMethods],
+  );
+  const selectedMethod =
+    activePaymentMethods.find((m) => m.id === selectedMethodId) || activePaymentMethods[0] || null;
 
   const handleOpenCheckout = (plan: PlanDefinition) => {
     if (!user) {
@@ -25,18 +31,28 @@ export const MembershipPlans = memo(function MembershipPlans({ compact = false }
       return;
     }
     setSelectedPlan(plan);
+    setSelectedMethodId(activePaymentMethods[0]?.id || '');
+    setCopiedNumber(false);
     setTransactionRef('');
     setPayerPhone('');
   };
 
+  const handleCopyNumber = (num: string) => {
+    if (!num) return;
+    void navigator.clipboard?.writeText(num).then(() => {
+      setCopiedNumber(true);
+      setTimeout(() => setCopiedNumber(false), 2000);
+    });
+  };
+
   const handleConfirmPayment = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!selectedPlan) return;
+    if (!selectedPlan || !selectedMethod) return;
     setSubmitting(true);
     try {
       await submitMembershipUpgrade({
         planId: selectedPlan.id,
-        paymentMethod,
+        paymentMethod: selectedMethod.name,
         transactionRef,
         payerPhone,
       });
@@ -180,8 +196,12 @@ export const MembershipPlans = memo(function MembershipPlans({ compact = false }
           <CreditCard className="w-5 h-5 text-[#1E3A8A] shrink-0" aria-hidden="true" />
           <span>
             {lang === 'bn'
-              ? 'গ্রহণযোগ্য পেমেন্ট মাধ্যম: বিকাশ (bKash) · নগদ (Nagad) · রকেট (Rocket) — এডমিন যাচাইয়ের পর প্যাকেজ অ্যাক্টিভ হয়।'
-              : 'Accepted Payment Methods: bKash · Nagad · Rocket — Packages activate after Admin verification.'}
+              ? `গ্রহণযোগ্য পেমেন্ট মাধ্যম: ${activePaymentMethods
+                  .map((m) => `${m.labelBn} (${m.name})`)
+                  .join(' · ')} — এডমিন যাচাইয়ের পর প্যাকেজ অ্যাক্টিভ হয়।`
+              : `Accepted Payment Methods: ${activePaymentMethods
+                  .map((m) => m.name)
+                  .join(' · ')} — Packages activate after Admin verification.`}
           </span>
         </div>
         <span className="inline-flex items-center gap-1.5 font-semibold text-[#A16207] shrink-0">
@@ -219,59 +239,104 @@ export const MembershipPlans = memo(function MembershipPlans({ compact = false }
               </button>
             </div>
 
-            <form onSubmit={handleConfirmPayment} className="p-6 space-y-4 text-sm">
-              {/* Branded Mobile Banking Selector: bKash / Nagad / Rocket ONLY */}
+            <form onSubmit={handleConfirmPayment} className="p-6 space-y-4 text-sm max-h-[80vh] overflow-y-auto">
+              {/* Dynamic Admin-Configured Payment Methods */}
               <div>
                 <label className="block text-xs font-semibold text-[#334155] mb-2">
                   {lang === 'bn' ? 'পেমেন্ট মাধ্যম বেছে নিন' : 'Choose Payment Method'}
                 </label>
-                <div className="grid grid-cols-3 gap-2.5">
-                  {(
-                    [
-                      {
-                        id: 'bKash' as const,
-                        labelBn: 'বিকাশ',
-                        labelEn: 'bKash',
-                        accent: 'border-[#E2136E] bg-[#FDF2F8] text-[#BE185D]',
-                      },
-                      {
-                        id: 'Nagad' as const,
-                        labelBn: 'নগদ',
-                        labelEn: 'Nagad',
-                        accent: 'border-[#F7941D] bg-[#FFF7ED] text-[#C2410C]',
-                      },
-                      {
-                        id: 'Rocket' as const,
-                        labelBn: 'রকেট',
-                        labelEn: 'Rocket',
-                        accent: 'border-[#8C3494] bg-[#FAF5FF] text-[#7E22CE]',
-                      },
-                    ] as const
-                  ).map((method) => {
-                    const active = paymentMethod === method.id;
-                    return (
-                      <button
-                        key={method.id}
-                        type="button"
-                        onClick={() => setPaymentMethod(method.id)}
-                        className={`min-h-[48px] px-3 py-2.5 rounded-xl border-2 text-sm font-bold transition-all cursor-pointer ${
-                          active
-                            ? `${method.accent} shadow-sm`
-                            : 'border-[#DCE4F0] bg-white text-[#475569] hover:border-[#93C5FD]'
-                        }`}
-                      >
-                        {lang === 'bn' ? `${method.labelBn} (${method.labelEn})` : method.labelEn}
-                      </button>
-                    );
-                  })}
-                </div>
+                {activePaymentMethods.length === 0 ? (
+                  <div className="p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-800">
+                    {lang === 'bn'
+                      ? 'বর্তমানে কোনো পেমেন্ট মাধ্যম সক্রিয় নেই। অনুগ্রহ করে পরে চেষ্টা করুন।'
+                      : 'No active payment options are configured yet. Please check back soon.'}
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+                    {activePaymentMethods.map((method) => {
+                      const active = selectedMethod?.id === method.id;
+                      const lower = method.name.toLowerCase();
+                      const accent = lower.includes('bkash')
+                        ? 'border-[#E2136E] bg-[#FDF2F8] text-[#BE185D]'
+                        : lower.includes('nagad')
+                          ? 'border-[#F7941D] bg-[#FFF7ED] text-[#C2410C]'
+                          : lower.includes('rocket')
+                            ? 'border-[#8C3494] bg-[#FAF5FF] text-[#7E22CE]'
+                            : 'border-[#1D4ED8] bg-[#EFF6FF] text-[#1E3A8A]';
+                      return (
+                        <button
+                          key={method.id}
+                          type="button"
+                          onClick={() => {
+                            setSelectedMethodId(method.id);
+                            setCopiedNumber(false);
+                          }}
+                          className={`min-h-[48px] px-3 py-2.5 rounded-xl border-2 text-xs sm:text-sm font-bold transition-all cursor-pointer ${
+                            active
+                              ? `${accent} shadow-sm`
+                              : 'border-[#DCE4F0] bg-white text-[#475569] hover:border-[#93C5FD]'
+                          }`}
+                        >
+                          {lang === 'bn'
+                            ? method.labelBn && method.labelBn !== method.name
+                              ? `${method.labelBn} (${method.name})`
+                              : method.labelBn || method.name
+                            : method.name}
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
               </div>
+
+              {/* Admin-Configured Payment Number & Instructions Box */}
+              {selectedMethod && (
+                <div className="p-4 rounded-xl bg-[#F8FAFF] border-2 border-[#BFDBFE] space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <div>
+                      <p className="text-[11px] font-bold uppercase tracking-wide text-[#1D4ED8]">
+                        {lang === 'bn'
+                          ? `${selectedMethod.labelBn || selectedMethod.name} পেমেন্ট নাম্বার`
+                          : `${selectedMethod.name} Payment Number`}
+                      </p>
+                      <p className="text-xs text-[#475569]">{selectedMethod.accountType}</p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => handleCopyNumber(selectedMethod.accountNumber)}
+                      className="min-h-[36px] px-3 py-1.5 rounded-lg bg-[#1D4ED8] hover:bg-[#1E40AF] text-white text-xs font-bold inline-flex items-center gap-1.5 transition-colors cursor-pointer shrink-0"
+                    >
+                      {copiedNumber ? (
+                        <>
+                          <Check className="w-3.5 h-3.5 text-[#FDE047]" />
+                          <span>{lang === 'bn' ? 'কপি হয়েছে' : 'Copied'}</span>
+                        </>
+                      ) : (
+                        <>
+                          <Copy className="w-3.5 h-3.5" />
+                          <span>{lang === 'bn' ? 'নাম্বার কপি' : 'Copy Number'}</span>
+                        </>
+                      )}
+                    </button>
+                  </div>
+                  <p className="text-xl sm:text-2xl font-mono-tabular font-extrabold text-[#081A4B] tracking-wide select-all">
+                    {selectedMethod.accountNumber}
+                  </p>
+                  {(lang === 'bn' ? selectedMethod.instructionsBn : selectedMethod.instructionsEn) && (
+                    <p className="text-xs text-[#334155] leading-relaxed">
+                      {lang === 'bn'
+                        ? selectedMethod.instructionsBn
+                        : selectedMethod.instructionsEn || selectedMethod.instructionsBn}
+                    </p>
+                  )}
+                </div>
+              )}
 
               <div>
                 <label className="block text-xs font-semibold text-[#334155] mb-1">
                   {lang === 'bn'
-                    ? `${paymentMethod} ট্রানজেকশন আইডি (TrxID)`
-                    : `${paymentMethod} Transaction ID (TrxID)`}
+                    ? `${selectedMethod?.labelBn || selectedMethod?.name || 'পেমেন্ট'} ট্রানজেকশন আইডি (TrxID)`
+                    : `${selectedMethod?.name || 'Payment'} Transaction ID (TrxID)`}
                 </label>
                 <input
                   type="text"
@@ -280,13 +345,7 @@ export const MembershipPlans = memo(function MembershipPlans({ compact = false }
                   maxLength={80}
                   value={transactionRef}
                   onChange={(e) => setTransactionRef(e.target.value)}
-                  placeholder={
-                    paymentMethod === 'bKash'
-                      ? 'যেমন: BKS9A82710'
-                      : paymentMethod === 'Nagad'
-                        ? 'যেমন: NGD7429105'
-                        : 'যেমন: RKT5182940'
-                  }
+                  placeholder="যেমন: BKS9A82710"
                   className="w-full px-3 py-2.5 border border-[#C7D3E6] rounded-xl font-mono-tabular focus:outline-none focus:border-[#1D4ED8]"
                 />
               </div>
@@ -312,7 +371,7 @@ export const MembershipPlans = memo(function MembershipPlans({ compact = false }
               <div className="text-xs text-[#1E3A8A] bg-[#EFF6FF] p-3.5 rounded-xl border border-[#BFDBFE] leading-relaxed">
                 {lang === 'bn'
                   ? `পেমেন্ট সাবমিট করলে আপনার অনুরোধ সরাসরি এডমিন প্যানেলে চলে যাবে। এডমিন পেমেন্ট যাচাই করে অনুমোদন (Approve) করলেই আপনার ${selectedPlan.nameBn} প্যাকেজ ও ${selectedPlan.credits}টি যোগাযোগ আনলক সুবিধা অ্যাক্টিভ হয়ে যাবে।`
-                  : `Submitting sends a verification request to our Admin Panel. Once an admin verifies and approves your ${paymentMethod} payment, your ${selectedPlan.nameEn} package and ${selectedPlan.credits} contact unlocks will activate automatically.`}
+                  : `Submitting sends a verification request to our Admin Panel. Once an admin verifies and approves your ${selectedMethod?.name || 'payment'}, your ${selectedPlan.nameEn} package and ${selectedPlan.credits} contact unlocks will activate automatically.`}
               </div>
 
               <div className="flex justify-end gap-2 pt-2">
@@ -325,8 +384,8 @@ export const MembershipPlans = memo(function MembershipPlans({ compact = false }
                 </button>
                 <button
                   type="submit"
-                  disabled={submitting}
-                  className="px-5 py-2.5 text-sm font-bold text-white bg-[#1D4ED8] hover:bg-[#1E40AF] rounded-xl transition-colors cursor-pointer"
+                  disabled={submitting || !selectedMethod}
+                  className="px-5 py-2.5 text-sm font-bold text-white bg-[#1D4ED8] hover:bg-[#1E40AF] rounded-xl transition-colors cursor-pointer disabled:opacity-60"
                 >
                   {submitting
                     ? lang === 'bn'

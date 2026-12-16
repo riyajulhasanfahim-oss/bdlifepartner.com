@@ -25,7 +25,18 @@ export type MembershipPlanId =
   | 'assisted_gold'
   | 'assisted_platinum';
 
-export type PaymentMethod = 'bKash' | 'Nagad' | 'Rocket';
+export type PaymentMethod = string;
+
+export interface PaymentMethodOption {
+  id: string;
+  name: string;
+  labelBn: string;
+  accountNumber: string;
+  accountType: string;
+  instructionsBn?: string;
+  instructionsEn?: string;
+  isActive: boolean;
+}
 
 export interface PublicProfile {
   id: string;

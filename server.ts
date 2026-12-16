@@ -37,6 +37,118 @@ let claimedSecurityCodeHash: SaltedHash | null = null;
 // Revoked session jti set (in-memory)
 const revokedTokens = new Set<string>();
 
+interface PaymentMethodRecord {
+  id: string;
+  name: string;
+  labelBn: string;
+  accountNumber: string;
+  accountType: string;
+  instructionsBn?: string;
+  instructionsEn?: string;
+  isActive: boolean;
+}
+
+const DATA_DIR = path.resolve(__dirname, 'data');
+const PAYMENT_METHODS_FILE = path.resolve(DATA_DIR, 'payment-methods.json');
+
+const DEFAULT_PAYMENT_METHODS: PaymentMethodRecord[] = [
+  {
+    id: 'bkash',
+    name: 'bKash',
+    labelBn: 'বিকাশ',
+    accountNumber: '01700-000000',
+    accountType: 'Personal (Send Money)',
+    instructionsBn: 'উপরের বিকাশ নম্বরে Send Money করে নিচে TrxID ও আপনার নম্বর দিন।',
+    instructionsEn: 'Send Money to the bKash number above and enter your TrxID below.',
+    isActive: true,
+  },
+  {
+    id: 'nagad',
+    name: 'Nagad',
+    labelBn: 'নগদ',
+    accountNumber: '01800-000000',
+    accountType: 'Personal (Send Money)',
+    instructionsBn: 'উপরের নগদ নম্বরে Send Money করে নিচে TrxID ও আপনার নম্বর দিন।',
+    instructionsEn: 'Send Money to the Nagad number above and enter your TrxID below.',
+    isActive: true,
+  },
+  {
+    id: 'rocket',
+    name: 'Rocket',
+    labelBn: 'রকেট',
+    accountNumber: '01900-000000',
+    accountType: 'Personal (Send Money)',
+    instructionsBn: 'উপরের রকেট নম্বরে Send Money করে নিচে TrxID ও আপনার নম্বর দিন।',
+    instructionsEn: 'Send Money to the Rocket number above and enter your TrxID below.',
+    isActive: true,
+  },
+];
+
+function sanitizePaymentMethods(input: unknown): PaymentMethodRecord[] | null {
+  if (!Array.isArray(input) || input.length > 20) return null;
+  const cleaned: PaymentMethodRecord[] = [];
+  const seenIds = new Set<string>();
+
+  for (const raw of input) {
+    if (!raw || typeof raw !== 'object') return null;
+    const item = raw as Record<string, unknown>;
+    const idRaw = typeof item.id === 'string' ? item.id.trim() : '';
+    const name = typeof item.name === 'string' ? item.name.trim().slice(0, 40) : '';
+    const labelBn = typeof item.labelBn === 'string' ? item.labelBn.trim().slice(0, 40) : name;
+    const accountNumber =
+      typeof item.accountNumber === 'string' ? item.accountNumber.trim().slice(0, 40) : '';
+    const accountType =
+      typeof item.accountType === 'string'
+        ? item.accountType.trim().slice(0, 60)
+        : 'Personal (Send Money)';
+    const instructionsBn =
+      typeof item.instructionsBn === 'string' ? item.instructionsBn.trim().slice(0, 200) : '';
+    const instructionsEn =
+      typeof item.instructionsEn === 'string' ? item.instructionsEn.trim().slice(0, 200) : '';
+    const isActive = Boolean(item.isActive);
+
+    if (name.length < 2 || accountNumber.length < 4) return null;
+    const safeId =
+      (idRaw.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 40) ||
+        name.toLowerCase().replace(/[^a-z0-9]/g, '') ||
+        `pm_${cleaned.length + 1}`);
+    if (seenIds.has(safeId)) continue;
+    seenIds.add(safeId);
+
+    cleaned.push({
+      id: safeId,
+      name,
+      labelBn: labelBn || name,
+      accountNumber,
+      accountType: accountType || 'Personal (Send Money)',
+      instructionsBn,
+      instructionsEn,
+      isActive,
+    });
+  }
+  return cleaned;
+}
+
+function readPaymentMethods(): PaymentMethodRecord[] {
+  try {
+    if (fs.existsSync(PAYMENT_METHODS_FILE)) {
+      const raw = fs.readFileSync(PAYMENT_METHODS_FILE, 'utf8');
+      const parsed = sanitizePaymentMethods(JSON.parse(raw));
+      if (parsed && parsed.length > 0) return parsed;
+    }
+  } catch (err) {
+    console.warn('Could not read payment methods file, using defaults:', err);
+  }
+  return DEFAULT_PAYMENT_METHODS;
+}
+
+function writePaymentMethods(methods: PaymentMethodRecord[]): void {
+  if (!fs.existsSync(DATA_DIR)) {
+    fs.mkdirSync(DATA_DIR, { recursive: true });
+  }
+  fs.writeFileSync(PAYMENT_METHODS_FILE, JSON.stringify(methods, null, 2), 'utf8');
+}
+
 // Simple per-IP rate limiter for admin authentication endpoints
 const rateBuckets = new Map<string, { count: number; resetAt: number }>();
 const RATE_WINDOW_MS = 10 * 60 * 1000;
@@ -346,6 +458,36 @@ async function startServer() {
       revokedTokens.add(session.jti);
     }
     res.json({ ok: true });
+  });
+
+  // Public read: configured payment methods & numbers for package checkout
+  app.get('/api/payment-methods', (_req, res) => {
+    res.json({ ok: true, methods: readPaymentMethods() });
+  });
+
+  // Admin-only write: add/edit/toggle/delete payment methods & numbers
+  app.put('/api/admin/payment-methods', (req, res) => {
+    const authHeader = req.headers.authorization || '';
+    const token = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
+    const session = verifyToken(token, 'admin_session');
+    if (!session) {
+      res.status(401).json({ ok: false, error: 'Unauthorized admin session.' });
+      return;
+    }
+
+    const cleaned = sanitizePaymentMethods(req.body?.methods);
+    if (!cleaned) {
+      res.status(400).json({ ok: false, error: 'Invalid payment methods payload.' });
+      return;
+    }
+
+    try {
+      writePaymentMethods(cleaned);
+      res.json({ ok: true, methods: cleaned });
+    } catch (err) {
+      console.error('Failed to persist payment methods:', err);
+      res.status(500).json({ ok: false, error: 'Failed to save payment methods.' });
+    }
   });
 
   // Mount Vite middleware in dev or serve built SPA assets in production

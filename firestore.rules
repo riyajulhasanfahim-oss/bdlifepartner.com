@@ -50,6 +50,18 @@ service cloud.firestore {
       return !(key in data) || (data[key] is string && data[key].size() <= maxLen);
     }
 
+    function isValidPhotoUrl(data) {
+      return !('photoUrl' in data) || (
+        data.photoUrl is string &&
+        data.photoUrl.size() <= 250000 &&
+        (
+          data.photoUrl == '' ||
+          data.photoUrl.matches('^https://.*') ||
+          data.photoUrl.matches('^data:image/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$')
+        )
+      );
+    }
+
     // --- Validation Blueprints (Anti-Update-Gap) ---
     function isValidPublicProfile(data) {
       return data.keys().hasAll([
@@ -92,7 +104,7 @@ service cloud.firestore {
         && isStringWithin(data.aboutSummary, 10, 800)
         && isOptionalStringWithin(data, 'partnerExpectation', 600)
         && data.photoPrivacy in ['public', 'members', 'protected']
-        && isOptionalStringWithin(data, 'photoUrl', 300)
+        && isValidPhotoUrl(data)
         && data.isVerified is bool
         && data.isFeatured is bool
         && data.status in ['active', 'paused']
@@ -202,7 +214,7 @@ service cloud.firestore {
         && isStringWithin(data.planName, 2, 80)
         && data.amountBdt is number && data.amountBdt >= 500 && data.amountBdt <= 50000
         && data.amountUsd is number && data.amountUsd >= 5 && data.amountUsd <= 500
-        && data.paymentMethod in ['bKash', 'Nagad', 'Rocket', 'Bank Transfer', 'Dhaka Office Cash', 'PayPal']
+        && isStringWithin(data.paymentMethod, 2, 40)
         && isStringWithin(data.transactionRef, 3, 80)
         && isStringWithin(data.payerPhone, 6, 30)
         && data.status in ['active', 'pending_verification', 'cancelled']
@@ -504,7 +516,7 @@ service cloud.firestore {
         && isValidId(orderId)
         && isValidMembershipOrder(incoming())
         && incoming().userId == request.auth.uid
-        && incoming().paymentMethod in ['bKash', 'Nagad', 'Rocket']
+        && isStringWithin(incoming().paymentMethod, 2, 40)
         && incoming().status == 'pending_verification'
         && incoming().createdAt == request.time;
 

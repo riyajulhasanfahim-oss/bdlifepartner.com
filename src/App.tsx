@@ -35,7 +35,7 @@ const DEFAULT_FILTERS: SearchFilters = {
   gender: 'all',
   religion: 'all',
   minAge: 18,
-  maxAge: 50,
+  maxAge: 60,
   location: 'all',
   professionCategory: 'all',
   maritalStatus: 'all',
@@ -152,7 +152,7 @@ function BorbodhuAppShell() {
     filters.gender !== 'all' ||
     filters.religion !== 'all' ||
     filters.minAge !== 18 ||
-    filters.maxAge !== 50 ||
+    filters.maxAge !== 60 ||
     filters.location !== 'all' ||
     filters.professionCategory !== 'all' ||
     filters.maritalStatus !== 'all' ||

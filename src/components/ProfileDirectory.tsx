@@ -1,7 +1,9 @@
 import { memo } from 'react';
-import { Bookmark, Briefcase, Crown, Lock, MapPin, ShieldCheck, SlidersHorizontal } from 'lucide-react';
+import { Bookmark, Briefcase, Crown, MapPin, ShieldCheck, SlidersHorizontal } from 'lucide-react';
 import { useMatrimony } from '../context/MatrimonyContext';
+import { BANGLADESH_DISTRICT_BN, toBanglaDigits } from '../data/bilingual';
 import type { Language, PublicProfile, SearchFilters } from '../types/matrimony';
+import { ProfileAvatar } from './ProfileAvatar';
 
 interface ProfileDirectoryProps {
   profiles: PublicProfile[];
@@ -12,12 +14,6 @@ interface ProfileDirectoryProps {
   hasActiveFilters: boolean;
 }
 
-const BANGLA_DIGITS = ['০', '১', '২', '৩', '৪', '৫', '৬', '৭', '৮', '৯'];
-
-function toBanglaDigits(value: number | string): string {
-  return String(value).replace(/\d/g, (d) => BANGLA_DIGITS[Number(d)] ?? d);
-}
-
 function formatProfileHeading(profileCode: string, lang: Language): string {
   const numericMatch = profileCode.match(/\d+/);
   const num = numericMatch ? numericMatch[0] : profileCode;
@@ -25,8 +21,8 @@ function formatProfileHeading(profileCode: string, lang: Language): string {
 }
 
 const LOCATION_BN_MAP: Record<string, string> = {
+  ...BANGLADESH_DISTRICT_BN,
   Bangladesh: 'বাংলাদেশ',
-  Dhaka: 'ঢাকা',
   Dhanmondi: 'ধানমন্ডি',
   Uttara: 'উত্তরা',
   Gulshan: 'গুলশান',
@@ -34,16 +30,6 @@ const LOCATION_BN_MAP: Record<string, string> = {
   Mirpur: 'মিরপুর',
   Mohammadpur: 'মোহাম্মদপুর',
   Bashundhara: 'বসুন্ধরা',
-  Chattogram: 'চট্টগ্রাম',
-  Sylhet: 'সিলেট',
-  Rajshahi: 'রাজশাহী',
-  Khulna: 'খুলনা',
-  Barishal: 'বরিশাল',
-  Rangpur: 'রংপুর',
-  Mymensingh: 'ময়মনসিংহ',
-  Cumilla: 'কুমিল্লা',
-  Gazipur: 'গাজীপুর',
-  Narayanganj: 'নারায়ণগঞ্জ',
   Canada: 'কানাডা',
   Toronto: 'টরন্টো',
   USA: 'যুক্তরাষ্ট্র',
@@ -61,7 +47,8 @@ const LOCATION_BN_MAP: Record<string, string> = {
 function translateLocationToken(text: string): string {
   let out = text;
   for (const [en, bn] of Object.entries(LOCATION_BN_MAP)) {
-    const regex = new RegExp(`\\b${en}\\b`, 'gi');
+    const escaped = en.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const regex = new RegExp(`\\b${escaped}\\b`, 'gi');
     out = out.replace(regex, bn);
   }
   return out;
@@ -81,7 +68,7 @@ export const ProfileDirectory = memo(function ProfileDirectory({
   onResetFilters,
   hasActiveFilters,
 }: ProfileDirectoryProps) {
-  const { lang, user, shortlists, contactUnlocks, toggleShortlist } = useMatrimony();
+  const { lang, shortlists, toggleShortlist } = useMatrimony();
   const isBn = lang === 'bn';
 
   return (
@@ -199,14 +186,6 @@ export const ProfileDirectory = memo(function ProfileDirectory({
         <div className="mt-5 sm:mt-6 grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4 lg:gap-5">
           {profiles.map((profile) => {
             const isShortlisted = shortlists.some((s) => s.profileId === profile.id);
-            const isUnlocked =
-              (user && profile.ownerId === user.uid) ||
-              contactUnlocks.some((u) => u.profileId === profile.id);
-            const canShowPhoto =
-              Boolean(profile.photoUrl) &&
-              (profile.photoPrivacy === 'public' ||
-                (profile.photoPrivacy === 'members' && Boolean(user)) ||
-                isUnlocked);
 
             const genderLabel =
               profile.gender === 'bride'
@@ -234,36 +213,13 @@ export const ProfileDirectory = memo(function ProfileDirectory({
                 tabIndex={0}
                 className="group bg-white rounded-[18px] border border-[#DCE4F0] shadow-[0_6px_18px_-8px_rgba(11,29,66,0.16)] hover:border-[#60A5FA] hover:shadow-[0_12px_26px_-10px_rgba(29,78,216,0.22)] transition-all overflow-hidden flex flex-col cursor-pointer text-left focus:outline-none focus:ring-2 focus:ring-[#2563EB]"
               >
-                {/* Tall Portrait Header (3:4 Aspect Ratio like Mobile Directory) */}
-                <div className="relative aspect-[3/4] bg-[#E8EFFB] overflow-hidden">
-                  {canShowPhoto && profile.photoUrl ? (
-                    <img
-                      src={profile.photoUrl}
-                      alt={`${profile.profileCode} portrait`}
-                      loading="lazy"
-                      decoding="async"
-                      referrerPolicy="no-referrer"
-                      className="w-full h-full object-cover object-top group-hover:scale-[1.03] transition-transform duration-300"
-                    />
-                  ) : (
-                    <div className="w-full h-full flex flex-col items-center justify-center px-3 text-center bg-gradient-to-br from-[#EFF6FF] to-[#DBEAFE]">
-                      <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-full bg-white border border-[#BFDBFE] flex items-center justify-center mb-2 text-[#1D4ED8] shadow-xs">
-                        <Lock className="w-4 h-4 sm:w-5 sm:h-5" aria-hidden="true" />
-                      </div>
-                      <p className="text-xs sm:text-sm font-bold text-[#0B1D42] leading-snug">
-                        {profile.photoPrivacy === 'protected'
-                          ? isBn
-                            ? 'ছবি সুরক্ষিত'
-                            : 'Photo Protected'
-                          : isBn
-                            ? 'সদস্যদের জন্য'
-                            : 'Members Only'}
-                      </p>
-                      <p className="mt-1 text-[10px] sm:text-xs text-[#475569] leading-tight">
-                        {isBn ? 'বায়োডাটা দেখতে ট্যাপ করুন' : 'Tap to view biodata'}
-                      </p>
-                    </div>
-                  )}
+                {/* Clean Circular Profile Avatar Header */}
+                <div className="relative pt-10 pb-5 px-3 bg-gradient-to-b from-[#EFF6FF] via-[#F5F8FF] to-white border-b border-[#E8EEF7] flex flex-col items-center justify-center">
+                  <ProfileAvatar
+                    gender={profile.gender}
+                    size="lg"
+                    className="group-hover:scale-105 transition-transform duration-300"
+                  />
 
                   {/* Top-Left Stacked Badges: যাচাইকৃত (Green) + প্রিমিয়াম (Gold) */}
                   {(profile.isVerified || profile.isFeatured) && (

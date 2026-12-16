@@ -14,7 +14,13 @@ import {
   Users,
 } from 'lucide-react';
 import { HERO_IMAGE } from '../data/sampleProfiles';
-import { BANGLADESH_DISTRICTS_DIVISIONS, LOCATIONS } from '../data/bilingual';
+import {
+  AGE_OPTIONS,
+  BANGLADESH_DISTRICTS,
+  LOCATIONS,
+  toBanglaDigits,
+  translateDistrict,
+} from '../data/bilingual';
 import { useMatrimony } from '../context/MatrimonyContext';
 import type {
   Gender,
@@ -122,7 +128,7 @@ export function HeroSearch({
       gender: 'all',
       religion: 'all',
       minAge: 18,
-      maxAge: 50,
+      maxAge: 60,
       location: 'all',
       professionCategory: 'all',
       maritalStatus: 'all',
@@ -349,11 +355,11 @@ export function HeroSearch({
                       }
                       className="min-h-[40px] px-2.5 py-1.5 bg-white text-[#0F172A] rounded-lg"
                     >
-                      <option value="all">{isBn ? 'বাংলাদেশ ও প্রবাস' : 'All Locations'}</option>
+                      <option value="all">{isBn ? 'সকল জেলা ও প্রবাস' : 'All 64 Districts & NRB'}</option>
                       <option value="NRB">{isBn ? 'সকল প্রবাসী (NRB)' : 'All NRB'}</option>
                       {LOCATIONS.map((loc) => (
                         <option key={loc} value={loc}>
-                          {loc}
+                          {translateDistrict(loc, lang)}
                         </option>
                       ))}
                     </select>
@@ -398,35 +404,45 @@ export function HeroSearch({
                     </select>
 
                     <div className="flex items-center gap-1">
-                      <input
-                        type="number"
-                        min={18}
-                        max={65}
+                      <select
                         value={filters.minAge}
-                        onChange={(e) =>
+                        onChange={(e) => {
+                          const nextMin = Number(e.target.value);
                           onChangeFilters({
                             ...filters,
-                            minAge: Math.max(18, Number(e.target.value) || 18),
-                          })
-                        }
+                            minAge: nextMin,
+                            maxAge: Math.max(nextMin, filters.maxAge),
+                          });
+                        }}
                         aria-label="Min Age"
-                        className="w-full min-h-[40px] px-2 py-1.5 bg-white text-[#0F172A] rounded-lg font-mono-tabular"
-                      />
+                        className="w-full min-h-[40px] px-1.5 py-1.5 bg-white text-[#0F172A] rounded-lg font-mono-tabular"
+                      >
+                        {AGE_OPTIONS.map((ageVal) => (
+                          <option key={ageVal} value={ageVal}>
+                            {isBn ? toBanglaDigits(ageVal) : ageVal}
+                          </option>
+                        ))}
+                      </select>
                       <span className="text-white">-</span>
-                      <input
-                        type="number"
-                        min={18}
-                        max={70}
+                      <select
                         value={filters.maxAge}
-                        onChange={(e) =>
+                        onChange={(e) => {
+                          const nextMax = Number(e.target.value);
                           onChangeFilters({
                             ...filters,
-                            maxAge: Math.min(70, Number(e.target.value) || 50),
-                          })
-                        }
+                            minAge: Math.min(filters.minAge, nextMax),
+                            maxAge: nextMax,
+                          });
+                        }}
                         aria-label="Max Age"
-                        className="w-full min-h-[40px] px-2 py-1.5 bg-white text-[#0F172A] rounded-lg font-mono-tabular"
-                      />
+                        className="w-full min-h-[40px] px-1.5 py-1.5 bg-white text-[#0F172A] rounded-lg font-mono-tabular"
+                      >
+                        {AGE_OPTIONS.map((ageVal) => (
+                          <option key={ageVal} value={ageVal}>
+                            {isBn ? toBanglaDigits(ageVal) : ageVal}
+                          </option>
+                        ))}
+                      </select>
                     </div>
                   </div>
                 )}
@@ -534,7 +550,7 @@ export function HeroSearch({
 
                       <div>
                         <label className="block text-[11px] font-semibold text-[#475569] mb-1">
-                          {isBn ? 'নিজ জেলা' : 'Home District'}
+                          {isBn ? 'নিজ জেলা (৬৪ জেলা)' : 'Home District'}
                         </label>
                         <select
                           value={regDraft.homeDistrict}
@@ -543,9 +559,9 @@ export function HeroSearch({
                           }
                           className="w-full min-h-[42px] px-2.5 py-2 border border-[#C7D3E6] rounded-xl bg-[#F6F8FC] text-[#0F172A] focus:outline-none focus:border-[#1D4ED8]"
                         >
-                          {Object.keys(BANGLADESH_DISTRICTS_DIVISIONS).map((dist) => (
+                          {BANGLADESH_DISTRICTS.map((dist) => (
                             <option key={dist} value={dist}>
-                              {dist}
+                              {translateDistrict(dist, lang)}
                             </option>
                           ))}
                         </select>

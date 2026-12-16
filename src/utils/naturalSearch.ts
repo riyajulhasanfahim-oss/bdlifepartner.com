@@ -1,3 +1,4 @@
+import { BANGLADESH_DISTRICT_BN, BANGLADESH_DISTRICTS } from '../data/bilingual';
 import type {
   Gender,
   MaritalStatus,
@@ -7,8 +8,8 @@ import type {
 } from '../types/matrimony';
 
 /**
- * Parses conversational Bengali or English partner search queries (like Borbodhu.com's
- * "বলুন কাকে খুঁজছেন বাংলা বা ইংরেজিতে...") into structured filter attributes.
+ * Parses conversational Bengali or English partner search queries
+ * into structured filter attributes.
  */
 export function parseNaturalLanguageQuery(query: string): Partial<SearchFilters> {
   const q = query.trim().toLowerCase();
@@ -62,17 +63,15 @@ export function parseNaturalLanguageQuery(query: string): Partial<SearchFilters>
     parsed.professionCategory = 'Business' as ProfessionCategory;
   }
 
-  // Location / District / Diaspora detection
-  const locationMap: Array<[RegExp, string]> = [
+  // Location / All 64 Districts / Diaspora detection
+  const specialLocationMap: Array<[RegExp, string]> = [
     [/ঢাকা|dhaka|dhanmondi|gulshan|uttara|banani|mirpur/, 'Dhaka'],
     [/চট্টগ্রাম|চট্রগ্রাম|chattogram|chittagong/, 'Chattogram'],
-    [/সিলেট|sylhet/, 'Sylhet'],
-    [/রাজশাহী|rajshahi/, 'Rajshahi'],
-    [/খুলনা|khulna/, 'Khulna'],
-    [/বরিশাল|barishal|barisal/, 'Barishal'],
-    [/রংপুর|rangpur/, 'Rangpur'],
-    [/ময়মনসিংহ|ময়মনসিংহ|mymensingh/, 'Mymensingh'],
     [/কুমিল্লা|cumilla|comilla/, 'Cumilla'],
+    [/বরিশাল|barishal|barisal/, 'Barishal'],
+    [/যশোর|jashore|jessore/, 'Jashore'],
+    [/বগুড়া|বগুড়া|bogura|bogra/, 'Bogura'],
+    [/কক্সবাজার|cox'?s?\s*bazar/, 'Cox’s Bazar'],
     [/আমেরিকা|যুক্তরাষ্ট্র|usa|america|texas|new york/, 'USA'],
     [/লন্ডন|যুক্তরাজ্য|ব্রিটেন|\buk\b|london|england/, 'UK'],
     [/কানাডা|টরন্টো|canada|toronto/, 'Canada'],
@@ -80,20 +79,30 @@ export function parseNaturalLanguageQuery(query: string): Partial<SearchFilters>
     [/মধ্যপ্রাচ্য|দুবাই|সৌদি|middle east|dubai|uae/, 'Middle East'],
   ];
 
-  for (const [regex, loc] of locationMap) {
+  for (const [regex, loc] of specialLocationMap) {
     if (regex.test(q)) {
       parsed.location = loc;
       break;
     }
   }
 
-  // Convert Bengali digits to ASCII digits for age parsing
+  if (!parsed.location) {
+    for (const dist of BANGLADESH_DISTRICTS) {
+      const bn = BANGLADESH_DISTRICT_BN[dist] || '';
+      if (q.includes(dist.toLowerCase()) || (bn && q.includes(bn))) {
+        parsed.location = dist;
+        break;
+      }
+    }
+  }
+
+  // Convert Bengali digits to ASCII digits for age parsing (18-60)
   const asciiDigits = q.replace(/[০-৯]/g, (d) => String('০১২৩৪৫৬৭৮৯'.indexOf(d)));
   const rangeMatch = asciiDigits.match(/(\d{2})\s*(?:-|–|to|থেকে)\s*(\d{2})/);
   if (rangeMatch) {
     const a = Number(rangeMatch[1]);
     const b = Number(rangeMatch[2]);
-    if (a >= 18 && b <= 70 && a <= b) {
+    if (a >= 18 && b <= 60 && a <= b) {
       parsed.minAge = a;
       parsed.maxAge = b;
     }

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Download, Printer, RotateCcw } from 'lucide-react';
 import { useMatrimony } from '../context/MatrimonyContext';
+import { BANGLADESH_DISTRICTS, translateDistrict } from '../data/bilingual';
 
 interface BiodataDraft {
   language: 'bn' | 'en';
@@ -416,14 +417,22 @@ export function BiodataMaker() {
 
             <div>
               <label className="block text-xs font-medium text-[#475569] mb-1">
-                {isBn ? 'নিজ জেলা' : 'Home District'}
+                {isBn ? 'নিজ জেলা (৬৪ জেলা)' : 'Home District (64 Districts)'}
               </label>
-              <input
-                type="text"
+              <select
                 value={draft.homeDistrict}
                 onChange={(e) => updateField('homeDistrict', e.target.value)}
                 className="w-full px-3 py-2 border border-[#C7D3E6] rounded-lg focus:outline-none focus:border-[#1D4ED8]"
-              />
+              >
+                {BANGLADESH_DISTRICTS.map((dist) => {
+                  const label = translateDistrict(dist, draft.language);
+                  return (
+                    <option key={dist} value={label}>
+                      {label}
+                    </option>
+                  );
+                })}
+              </select>
             </div>
 
             <div>

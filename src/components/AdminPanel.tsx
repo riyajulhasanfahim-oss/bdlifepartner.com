@@ -12,8 +12,10 @@ import {
   LogOut,
   Menu,
   PauseCircle,
+  Pencil,
   Phone,
   PlayCircle,
+  Plus,
   RefreshCw,
   Search,
   Shield,
@@ -33,6 +35,7 @@ import type {
   AssistedRequest,
   MembershipOrder,
   MembershipPlanId,
+  PaymentMethodOption,
   PrivateContact,
   PublicProfile,
   UserAccount,
@@ -57,7 +60,18 @@ const PLAN_OPTIONS: Array<{ id: MembershipPlanId; label: string; defaultCredits:
 ];
 
 export function AdminPanel({ onExitAdmin, onGoToMemberDashboard }: AdminPanelProps) {
-  const { lang, setLang, user, authReady, isAdmin, adminEmail, signIn, signOut } = useMatrimony();
+  const {
+    lang,
+    setLang,
+    user,
+    authReady,
+    isAdmin,
+    adminEmail,
+    paymentMethods,
+    savePaymentMethods,
+    signIn,
+    signOut,
+  } = useMatrimony();
   const {
     loading,
     busyId,
@@ -102,6 +116,18 @@ export function AdminPanel({ onExitAdmin, onGoToMemberDashboard }: AdminPanelPro
   const [editingUser, setEditingUser] = useState<UserAccount | null>(null);
   const [editPlan, setEditPlan] = useState<MembershipPlanId>('free');
   const [editCredits, setEditCredits] = useState<number>(0);
+
+  // Payment Numbers & Options Manager state
+  const [ordersSubTab, setOrdersSubTab] = useState<'requests' | 'methods'>('requests');
+  const [editingMethodId, setEditingMethodId] = useState<string | null>(null);
+  const [pmName, setPmName] = useState('');
+  const [pmLabelBn, setPmLabelBn] = useState('');
+  const [pmAccountNumber, setPmAccountNumber] = useState('');
+  const [pmAccountType, setPmAccountType] = useState('Personal (Send Money)');
+  const [pmInstructionsBn, setPmInstructionsBn] = useState('');
+  const [pmActive, setPmActive] = useState(true);
+  const [savingPaymentMethods, setSavingPaymentMethods] = useState(false);
+  const [pmError, setPmError] = useState<string | null>(null);
 
   const isBn = lang === 'bn';
 
@@ -209,6 +235,130 @@ export function AdminPanel({ onExitAdmin, onGoToMemberDashboard }: AdminPanelPro
     if (!editingUser) return;
     await updateUserMembership(editingUser.uid, editPlan, editCredits);
     setEditingUser(null);
+  };
+
+  const resetPaymentMethodForm = () => {
+    setEditingMethodId(null);
+    setPmName('');
+    setPmLabelBn('');
+    setPmAccountNumber('');
+    setPmAccountType('Personal (Send Money)');
+    setPmInstructionsBn('');
+    setPmActive(true);
+    setPmError(null);
+  };
+
+  const handleEditPaymentMethod = (method: PaymentMethodOption) => {
+    setEditingMethodId(method.id);
+    setPmName(method.name);
+    setPmLabelBn(method.labelBn);
+    setPmAccountNumber(method.accountNumber);
+    setPmAccountType(method.accountType);
+    setPmInstructionsBn(method.instructionsBn || '');
+    setPmActive(method.isActive);
+    setPmError(null);
+  };
+
+  const handleSavePaymentMethod = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setPmError(null);
+    const cleanName = pmName.trim();
+    const cleanNumber = pmAccountNumber.trim();
+    if (cleanName.length < 2 || cleanNumber.length < 4) {
+      setPmError(
+        isBn
+          ? 'পেমেন্ট মাধ্যমের নাম এবং সঠিক পেমেন্ট নাম্বার লিখুন।'
+          : 'Please enter a valid payment method name and account number.',
+      );
+      return;
+    }
+
+    const cleanLabelBn = pmLabelBn.trim() || cleanName;
+    const cleanType = pmAccountType.trim() || 'Personal (Send Money)';
+    const cleanInstrBn =
+      pmInstructionsBn.trim() ||
+      `উপরের ${cleanLabelBn} নম্বরে টাকা পাঠিয়ে নিচে TrxID ও আপনার নম্বর দিন।`;
+    const cleanInstrEn = `Send payment to the ${cleanName} number above and submit your TrxID below.`;
+
+    let nextList: PaymentMethodOption[];
+    if (editingMethodId) {
+      nextList = paymentMethods.map((m) =>
+        m.id === editingMethodId
+          ? {
+              ...m,
+              name: cleanName,
+              labelBn: cleanLabelBn,
+              accountNumber: cleanNumber,
+              accountType: cleanType,
+              instructionsBn: cleanInstrBn,
+              instructionsEn: cleanInstrEn,
+              isActive: pmActive,
+            }
+          : m,
+      );
+    } else {
+      const slug =
+        cleanName
+          .toLowerCase()
+          .replace(/[^a-z0-9]/g, '')
+          .slice(0, 20) || 'method';
+      const newId = `${slug}_${Date.now().toString(36).slice(-4)}`;
+      nextList = [
+        ...paymentMethods,
+        {
+          id: newId,
+          name: cleanName,
+          labelBn: cleanLabelBn,
+          accountNumber: cleanNumber,
+          accountType: cleanType,
+          instructionsBn: cleanInstrBn,
+          instructionsEn: cleanInstrEn,
+          isActive: pmActive,
+        },
+      ];
+    }
+
+    setSavingPaymentMethods(true);
+    try {
+      const res = await savePaymentMethods(nextList);
+      if (res.ok) {
+        resetPaymentMethodForm();
+      } else if (res.error) {
+        setPmError(res.error);
+      }
+    } finally {
+      setSavingPaymentMethods(false);
+    }
+  };
+
+  const handleTogglePaymentMethodActive = async (target: PaymentMethodOption) => {
+    setSavingPaymentMethods(true);
+    setPmError(null);
+    try {
+      const nextList = paymentMethods.map((m) =>
+        m.id === target.id ? { ...m, isActive: !m.isActive } : m,
+      );
+      const res = await savePaymentMethods(nextList);
+      if (!res.ok && res.error) setPmError(res.error);
+    } finally {
+      setSavingPaymentMethods(false);
+    }
+  };
+
+  const handleDeletePaymentMethod = async (targetId: string) => {
+    setSavingPaymentMethods(true);
+    setPmError(null);
+    try {
+      const nextList = paymentMethods.filter((m) => m.id !== targetId);
+      const res = await savePaymentMethods(nextList);
+      if (res.ok) {
+        if (editingMethodId === targetId) resetPaymentMethodForm();
+      } else if (res.error) {
+        setPmError(res.error);
+      }
+    } finally {
+      setSavingPaymentMethods(false);
+    }
   };
 
   // --- Access Control Gate 1: Auth Loading ---
@@ -600,6 +750,7 @@ export function AdminPanel({ onExitAdmin, onGoToMemberDashboard }: AdminPanelPro
                     <button
                       type="button"
                       onClick={() => {
+                        setOrdersSubTab('requests');
                         setOrderFilter('pending_verification');
                         selectTab('orders');
                       }}
@@ -622,6 +773,34 @@ export function AdminPanel({ onExitAdmin, onGoToMemberDashboard }: AdminPanelPro
                       </div>
                       <span className="font-mono-tabular text-base font-bold text-amber-700">
                         {orders.filter((o) => o.status === 'pending_verification').length}
+                      </span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setOrdersSubTab('methods');
+                        selectTab('orders');
+                      }}
+                      className="w-full min-h-[56px] py-3 flex items-center justify-between gap-3 text-left hover:bg-[#F6F8FC] px-2 rounded-xl transition-colors cursor-pointer"
+                    >
+                      <div className="flex items-center gap-3">
+                        <div className="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-700 flex items-center justify-center shrink-0">
+                          <Phone className="w-5 h-5" />
+                        </div>
+                        <div>
+                          <p className="text-sm font-semibold text-[#0F172A]">
+                            {isBn ? 'পেমেন্ট নাম্বার ও মাধ্যম সেটআপ' : 'Configure Payment Numbers & Options'}
+                          </p>
+                          <p className="text-xs text-[#64748B]">
+                            {isBn
+                              ? 'বিকাশ, নগদ, রকেট বা নতুন পেমেন্ট নাম্বার যোগ ও পরিবর্তন করুন'
+                              : 'Add or update receiving numbers shown on customer checkout'}
+                          </p>
+                        </div>
+                      </div>
+                      <span className="font-mono-tabular text-base font-bold text-emerald-700">
+                        {paymentMethods.filter((m) => m.isActive).length}
                       </span>
                     </button>
 
@@ -1245,6 +1424,313 @@ export function AdminPanel({ onExitAdmin, onGoToMemberDashboard }: AdminPanelPro
           {/* ===================== TAB 4: PAYMENTS & ORDERS ===================== */}
           {activeTab === 'orders' && (
             <div className="space-y-4">
+              {/* Sub-tab Switcher: Payment Requests vs Payment Numbers & Options */}
+              <div className="flex flex-wrap items-center gap-2 p-1.5 bg-[#E8EEF7] rounded-2xl w-fit">
+                <button
+                  type="button"
+                  onClick={() => setOrdersSubTab('requests')}
+                  className={`min-h-[42px] px-4 py-2 rounded-xl text-xs sm:text-sm font-bold inline-flex items-center gap-2 transition-colors cursor-pointer ${
+                    ordersSubTab === 'requests'
+                      ? 'bg-[#1D4ED8] text-white shadow-xs'
+                      : 'text-[#334155] hover:text-[#0F172A]'
+                  }`}
+                >
+                  <CreditCard className="w-4 h-4" />
+                  <span>{isBn ? 'পেমেন্ট রিকোয়েস্ট' : 'Payment Requests'}</span>
+                  <span
+                    className={`font-mono-tabular text-xs px-2 py-0.5 rounded-full ${
+                      ordersSubTab === 'requests'
+                        ? 'bg-white/20 text-white'
+                        : 'bg-amber-100 text-amber-800'
+                    }`}
+                  >
+                    {orders.filter((o) => o.status === 'pending_verification').length}
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setOrdersSubTab('methods')}
+                  className={`min-h-[42px] px-4 py-2 rounded-xl text-xs sm:text-sm font-bold inline-flex items-center gap-2 transition-colors cursor-pointer ${
+                    ordersSubTab === 'methods'
+                      ? 'bg-[#1D4ED8] text-white shadow-xs'
+                      : 'text-[#334155] hover:text-[#0F172A]'
+                  }`}
+                >
+                  <Phone className="w-4 h-4" />
+                  <span>{isBn ? 'পেমেন্ট নাম্বার ও অপশন' : 'Payment Numbers & Options'}</span>
+                  <span
+                    className={`font-mono-tabular text-xs px-2 py-0.5 rounded-full ${
+                      ordersSubTab === 'methods'
+                        ? 'bg-white/20 text-white'
+                        : 'bg-emerald-100 text-emerald-800'
+                    }`}
+                  >
+                    {paymentMethods.length}
+                  </span>
+                </button>
+              </div>
+
+              {ordersSubTab === 'methods' && (
+                <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+                  {/* Left: Existing Payment Numbers & Options List */}
+                  <div className="lg:col-span-7 space-y-3">
+                    <div className="bg-white border border-[#DCE4F0] rounded-2xl p-5">
+                      <div className="flex items-center justify-between gap-2 pb-3 border-b border-[#E8EEF7]">
+                        <div>
+                          <h2 className="text-base font-bold text-[#0F172A]">
+                            {isBn ? 'চালু পেমেন্ট নাম্বার ও মাধ্যম' : 'Configured Payment Methods'}
+                          </h2>
+                          <p className="text-xs text-[#64748B] mt-0.5">
+                            {isBn
+                              ? 'এখানে যে নাম্বার ও অপশন বসাবেন, কাস্টমার প্যাকেজ কেনার সময় সরাসরি সেই নাম্বারে টাকা পাঠাতে পারবে।'
+                              : 'Numbers and options saved here appear live to customers during package checkout.'}
+                          </p>
+                        </div>
+                      </div>
+
+                      {paymentMethods.length === 0 ? (
+                        <p className="py-8 text-center text-sm text-[#64748B]">
+                          {isBn ? 'এখনো কোনো পেমেন্ট নাম্বার যোগ করা হয়নি।' : 'No payment methods configured yet.'}
+                        </p>
+                      ) : (
+                        <div className="mt-4 space-y-3">
+                          {paymentMethods.map((method) => (
+                            <div
+                              key={method.id}
+                              className={`p-4 rounded-xl border flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
+                                method.isActive
+                                  ? 'bg-[#F8FAFF] border-[#BFDBFE]'
+                                  : 'bg-[#F8FAFC] border-[#E2E8F0] opacity-75'
+                              }`}
+                            >
+                              <div className="space-y-1 min-w-0">
+                                <div className="flex flex-wrap items-center gap-2">
+                                  <span className="text-sm font-bold text-[#0F172A]">
+                                    {method.labelBn} ({method.name})
+                                  </span>
+                                  <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-white border border-[#DCE4F0] text-[#475569]">
+                                    {method.accountType}
+                                  </span>
+                                  <span
+                                    className={`text-[11px] font-bold px-2 py-0.5 rounded-full ${
+                                      method.isActive
+                                        ? 'bg-emerald-100 text-emerald-800'
+                                        : 'bg-slate-200 text-slate-600'
+                                    }`}
+                                  >
+                                    {method.isActive
+                                      ? isBn
+                                        ? 'সক্রিয়'
+                                        : 'Active'
+                                      : isBn
+                                        ? 'বন্ধ'
+                                        : 'Inactive'}
+                                  </span>
+                                </div>
+                                <p className="font-mono-tabular text-base font-extrabold text-[#1E3A8A]">
+                                  {method.accountNumber}
+                                </p>
+                                {method.instructionsBn && (
+                                  <p className="text-xs text-[#475569]">{method.instructionsBn}</p>
+                                )}
+                              </div>
+
+                              <div className="flex items-center gap-1.5 shrink-0">
+                                <button
+                                  type="button"
+                                  disabled={savingPaymentMethods}
+                                  onClick={() => void handleTogglePaymentMethodActive(method)}
+                                  className="min-h-[38px] px-3 py-1.5 rounded-lg text-xs font-semibold border border-[#C7D3E6] bg-white hover:bg-[#EFF6FF] text-[#1E3A8A] cursor-pointer"
+                                >
+                                  {method.isActive
+                                    ? isBn
+                                      ? 'বন্ধ করুন'
+                                      : 'Disable'
+                                    : isBn
+                                      ? 'চালু করুন'
+                                      : 'Enable'}
+                                </button>
+                                <button
+                                  type="button"
+                                  disabled={savingPaymentMethods}
+                                  onClick={() => handleEditPaymentMethod(method)}
+                                  aria-label="Edit payment method"
+                                  className="min-h-[38px] min-w-[38px] flex items-center justify-center rounded-lg bg-[#EFF6FF] hover:bg-[#DBEAFE] text-[#1D4ED8] cursor-pointer"
+                                >
+                                  <Pencil className="w-4 h-4" />
+                                </button>
+                                <button
+                                  type="button"
+                                  disabled={savingPaymentMethods}
+                                  onClick={() => void handleDeletePaymentMethod(method.id)}
+                                  aria-label="Delete payment method"
+                                  className="min-h-[38px] min-w-[38px] flex items-center justify-center rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 cursor-pointer"
+                                >
+                                  <Trash2 className="w-4 h-4" />
+                                </button>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Right: Add / Edit Payment Number & Option Form */}
+                  <div className="lg:col-span-5">
+                    <form
+                      onSubmit={handleSavePaymentMethod}
+                      className="bg-white border border-[#DCE4F0] border-t-4 border-t-[#FACC15] rounded-2xl p-5 space-y-4"
+                    >
+                      <div className="flex items-center justify-between gap-2 pb-3 border-b border-[#E8EEF7]">
+                        <h3 className="text-base font-bold text-[#0F172A] flex items-center gap-2">
+                          <Plus className="w-4 h-4 text-[#1D4ED8]" />
+                          {editingMethodId
+                            ? isBn
+                              ? 'পেমেন্ট নাম্বার আপডেট করুন'
+                              : 'Update Payment Method'
+                            : isBn
+                              ? 'নতুন পেমেন্ট অপশন যোগ করুন'
+                              : 'Add New Payment Option'}
+                        </h3>
+                        {editingMethodId && (
+                          <button
+                            type="button"
+                            onClick={resetPaymentMethodForm}
+                            className="text-xs font-semibold text-[#64748B] hover:text-[#0F172A] cursor-pointer"
+                          >
+                            {isBn ? 'বাতিল' : 'Cancel'}
+                          </button>
+                        )}
+                      </div>
+
+                      {pmError && (
+                        <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-xs text-red-800">
+                          {pmError}
+                        </div>
+                      )}
+
+                      <div className="space-y-3 text-sm">
+                        <div className="grid grid-cols-2 gap-3">
+                          <div>
+                            <label className="block text-xs font-semibold text-[#334155] mb-1">
+                              {isBn ? 'মাধ্যমের নাম (ইংরেজি) *' : 'Method Name *'}
+                            </label>
+                            <input
+                              type="text"
+                              required
+                              minLength={2}
+                              maxLength={40}
+                              value={pmName}
+                              onChange={(e) => setPmName(e.target.value)}
+                              placeholder="bKash / Nagad / Upay"
+                              className="w-full min-h-[42px] px-3 py-2 border border-[#C7D3E6] rounded-xl focus:outline-none focus:border-[#1D4ED8]"
+                            />
+                          </div>
+                          <div>
+                            <label className="block text-xs font-semibold text-[#334155] mb-1">
+                              {isBn ? 'বাংলা নাম' : 'Bangla Label'}
+                            </label>
+                            <input
+                              type="text"
+                              maxLength={40}
+                              value={pmLabelBn}
+                              onChange={(e) => setPmLabelBn(e.target.value)}
+                              placeholder="বিকাশ / নগদ / উপায়"
+                              className="w-full min-h-[42px] px-3 py-2 border border-[#C7D3E6] rounded-xl focus:outline-none focus:border-[#1D4ED8]"
+                            />
+                          </div>
+                        </div>
+
+                        <div>
+                          <label className="block text-xs font-semibold text-[#334155] mb-1">
+                            {isBn ? 'পেমেন্ট নাম্বার / অ্যাকাউন্ট *' : 'Payment Number / Account *'}
+                          </label>
+                          <input
+                            type="text"
+                            required
+                            minLength={4}
+                            maxLength={40}
+                            value={pmAccountNumber}
+                            onChange={(e) => setPmAccountNumber(e.target.value)}
+                            placeholder="017XXXXXXXX"
+                            className="w-full min-h-[44px] px-3 py-2 border border-[#C7D3E6] rounded-xl font-mono-tabular font-bold focus:outline-none focus:border-[#1D4ED8]"
+                          />
+                        </div>
+
+                        <div>
+                          <label className="block text-xs font-semibold text-[#334155] mb-1">
+                            {isBn ? 'অ্যাকাউন্টের ধরন' : 'Account Type'}
+                          </label>
+                          <select
+                            value={pmAccountType}
+                            onChange={(e) => setPmAccountType(e.target.value)}
+                            className="w-full min-h-[42px] px-3 py-2 border border-[#C7D3E6] rounded-xl bg-white focus:outline-none focus:border-[#1D4ED8]"
+                          >
+                            <option value="Personal (Send Money)">Personal (Send Money)</option>
+                            <option value="Merchant (Payment)">Merchant (Payment)</option>
+                            <option value="Agent (Cash Out)">Agent (Cash Out)</option>
+                            <option value="Bank Account">Bank Account</option>
+                          </select>
+                        </div>
+
+                        <div>
+                          <label className="block text-xs font-semibold text-[#334155] mb-1">
+                            {isBn ? 'কাস্টমারের জন্য নির্দেশনা (ঐচ্ছিক)' : 'Customer Instructions (Optional)'}
+                          </label>
+                          <textarea
+                            rows={2}
+                            maxLength={200}
+                            value={pmInstructionsBn}
+                            onChange={(e) => setPmInstructionsBn(e.target.value)}
+                            placeholder={
+                              isBn
+                                ? 'যেমন: এই নম্বরে Send Money করে নিচে TrxID দিন।'
+                                : 'e.g., Send Money to this number and submit your TrxID.'
+                            }
+                            className="w-full px-3 py-2 border border-[#C7D3E6] rounded-xl focus:outline-none focus:border-[#1D4ED8]"
+                          />
+                        </div>
+
+                        <label className="flex items-center gap-2 text-xs font-semibold text-[#334155] cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={pmActive}
+                            onChange={(e) => setPmActive(e.target.checked)}
+                            className="w-4 h-4 accent-[#1D4ED8] rounded"
+                          />
+                          <span>
+                            {isBn
+                              ? 'কাস্টমার চেকআউটে এই পেমেন্ট অপশনটি চালু রাখুন'
+                              : 'Show this payment option on customer checkout'}
+                          </span>
+                        </label>
+                      </div>
+
+                      <button
+                        type="submit"
+                        disabled={savingPaymentMethods}
+                        className="w-full min-h-[46px] px-5 py-2.5 rounded-xl bg-[#1D4ED8] hover:bg-[#1E40AF] text-white text-sm font-bold transition-colors cursor-pointer disabled:opacity-60"
+                      >
+                        {savingPaymentMethods
+                          ? isBn
+                            ? 'সংরক্ষণ হচ্ছে...'
+                            : 'Saving...'
+                          : editingMethodId
+                            ? isBn
+                              ? 'পরিবর্তন সংরক্ষণ করুন'
+                              : 'Save Changes'
+                            : isBn
+                              ? 'পেমেন্ট অপশন যুক্ত করুন'
+                              : 'Add Payment Option'}
+                      </button>
+                    </form>
+                  </div>
+                </div>
+              )}
+
+              {ordersSubTab === 'requests' && (
+                <>
               <div className="bg-white border border-[#DCE4F0] rounded-2xl p-4 flex flex-col md:flex-row gap-3 md:items-center justify-between">
                 <div className="relative flex-1">
                   <Search className="w-4 h-4 text-[#64748B] absolute left-3.5 top-1/2 -translate-y-1/2" />
@@ -1412,6 +1898,8 @@ export function AdminPanel({ onExitAdmin, onGoToMemberDashboard }: AdminPanelPro
                     );
                   })}
                 </div>
+              )}
+                </>
               )}
             </div>
           )}

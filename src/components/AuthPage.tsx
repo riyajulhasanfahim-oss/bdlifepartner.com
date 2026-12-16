@@ -9,7 +9,12 @@ import {
   ShieldCheck,
 } from 'lucide-react';
 import { useMatrimony, type RegisterAccountPayload } from '../context/MatrimonyContext';
-import { BANGLADESH_DISTRICTS_DIVISIONS } from '../data/bilingual';
+import {
+  AGE_OPTIONS,
+  BANGLADESH_DISTRICTS,
+  toBanglaDigits,
+  translateDistrict,
+} from '../data/bilingual';
 import type { Gender, ManagedBy, ProfessionCategory, Religion } from '../types/matrimony';
 import type { QuickRegistrationDraft } from './HeroSearch';
 
@@ -91,7 +96,7 @@ export function AuthPage({
     password: '',
     managedBy: 'self',
     gender: 'bride',
-    age: 25,
+    age: 18,
     religion: 'Muslim',
     homeDistrict: 'Dhaka',
     currentCity: 'Dhaka',
@@ -660,19 +665,22 @@ export function AuthPage({
 
                 <div>
                   <label className="block text-xs font-bold text-[#081A4B] mb-1">
-                    {isBn ? 'বয়স *' : 'Age *'}
+                    {isBn ? 'বয়স (১৮–৬০) *' : 'Age (18–60) *'}
                   </label>
-                  <input
-                    type="number"
+                  <select
                     required
-                    min={18}
-                    max={75}
                     value={regForm.age}
                     onChange={(e) =>
-                      setRegForm({ ...regForm, age: Number(e.target.value) || 25 })
+                      setRegForm({ ...regForm, age: Number(e.target.value) })
                     }
-                    className="w-full min-h-[44px] px-3.5 py-2 rounded-xl border border-[#CBD5E1] bg-white text-sm font-mono-tabular focus:outline-none focus:border-[#1D4ED8]"
-                  />
+                    className="w-full min-h-[44px] px-3 py-2 rounded-xl border border-[#CBD5E1] bg-[#F8FAFF] text-sm font-mono-tabular focus:outline-none focus:border-[#1D4ED8]"
+                  >
+                    {AGE_OPTIONS.map((ageVal) => (
+                      <option key={ageVal} value={ageVal}>
+                        {isBn ? `${toBanglaDigits(ageVal)} বছর` : `${ageVal} years`}
+                      </option>
+                    ))}
+                  </select>
                 </div>
 
                 <div>
@@ -695,7 +703,7 @@ export function AuthPage({
 
                 <div>
                   <label className="block text-xs font-bold text-[#081A4B] mb-1">
-                    {isBn ? 'নিজ জেলা' : 'Home District'}
+                    {isBn ? 'নিজ জেলা (৬৪ জেলা)' : 'Home District (64 Districts)'}
                   </label>
                   <select
                     value={regForm.homeDistrict}
@@ -711,9 +719,9 @@ export function AuthPage({
                     }
                     className="w-full min-h-[44px] px-3 py-2 rounded-xl border border-[#CBD5E1] bg-[#F8FAFF] text-sm focus:outline-none focus:border-[#1D4ED8]"
                   >
-                    {Object.keys(BANGLADESH_DISTRICTS_DIVISIONS).map((dist) => (
+                    {BANGLADESH_DISTRICTS.map((dist) => (
                       <option key={dist} value={dist}>
-                        {dist}
+                        {translateDistrict(dist, lang)}
                       </option>
                     ))}
                   </select>
