@@ -21,6 +21,7 @@ import {
   normalizeAuthIdentifier,
   OperationType,
   registerWithEmailPassword,
+  resolveGoogleRedirectResult,
   sendFirebasePasswordReset,
   signInWithEmailPassword,
   signInWithGoogle,
@@ -121,7 +122,7 @@ interface MatrimonyContextValue {
   signIn: (mode?: 'login' | 'register') => Promise<void>;
   registerAuthNavigator: (fn: (mode: 'login' | 'register') => void) => void;
   /** Triggered ONLY from the explicit Google button inside AuthPage */
-  signInWithGoogleAccount: () => Promise<boolean>;
+  signInWithGoogleAccount: () => Promise<{ ok: boolean; error?: string }>;
   signInWithCredentials: (
     identifier: string,
     password: string,
@@ -220,6 +221,21 @@ function formatFirebaseAuthError(error: unknown, lang: Language): string {
     return isBn
       ? 'অনেকবার ভুল চেষ্টা করা হয়েছে। কিছুক্ষণ পর আবার চেষ্টা করুন।'
       : 'Too many failed attempts. Please wait a moment and try again.';
+  }
+  if (combined.includes('account-exists-with-different-credential')) {
+    return isBn
+      ? 'এই ইমেইল দিয়ে ইতিমধ্যেই অন্য মাধ্যমে অ্যাকাউন্ট খোলা আছে। পাসওয়ার্ড বা Google দিয়ে সাইন ইন করুন।'
+      : 'An account already exists with this email using another sign-in method.';
+  }
+  if (combined.includes('permission-denied') || combined.includes('missing or insufficient permissions')) {
+    return isBn
+      ? 'Firebase Firestore-এর Security Rules এখনো অনুমোদিত নয় (permission-denied)। Firestore Database → Rules ট্যাবে আপনার প্রজেক্টের রুলস Publish করুন।'
+      : 'Firestore security rules blocked this write (permission-denied). Please publish your Firestore rules in Firebase Console.';
+  }
+  if (combined.includes('not-found') && combined.includes('database')) {
+    return isBn
+      ? 'নতুন bdlifepartner প্রজেক্টে এখনো Firestore Database তৈরি করা হয়নি। Firebase Console → Firestore Database → Create database চালু করুন।'
+      : 'Firestore Database has not been created in the bdlifepartner project yet.';
   }
   return isBn
     ? `লগইন সম্পন্ন করা যায়নি${code ? ` (${code})` : ''}। অনুগ্রহ করে আবার চেষ্টা করুন।`
@@ -413,11 +429,42 @@ export function MatrimonyProvider({ children }: { children: React.ReactNode }) {
           })),
         );
       } catch (error) {
-        handleFirestoreError(error, OperationType.GET, `users/${uid}`);
+        console.error('loadUserWorkspace Firestore warning:', error);
+        // Keep the signed-in Firebase Auth user active even if Firestore rules/DB are still being configured
+        const fallbackAcct: UserAccount = {
+          uid,
+          displayName: sanitizeText(firebaseUser.displayName || 'Member', 100),
+          email: sanitizeText(firebaseUser.email || 'member@bdlifepartner.com', 120),
+          membershipPlan: 'free',
+          contactCredits: 0,
+          preferredLang: langRef.current,
+        };
+        setAccount((prev) => prev ?? fallbackAcct);
+        setIsAdmin(
+          Boolean(firebaseUser.emailVerified) &&
+            firebaseUser.email?.toLowerCase() === 'frofficialbd1@gmail.com',
+        );
       }
     },
     [],
   );
+
+  useEffect(() => {
+    void resolveGoogleRedirectResult()
+      .then((res) => {
+        if (res?.user) {
+          showToast(
+            'success',
+            langRef.current === 'bn'
+              ? 'সফলভাবে Google সাইন ইন সম্পন্ন হয়েছে।'
+              : 'Signed in with Google successfully.',
+          );
+        }
+      })
+      .catch((error) => {
+        showToast('error', formatFirebaseAuthError(error, langRef.current));
+      });
+  }, [showToast]);
 
   useEffect(() => {
     const unsub = onAuthStateChanged(auth, (firebaseUser) => {
@@ -469,20 +516,26 @@ export function MatrimonyProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   // Invoked ONLY by the explicit "Continue with Google" button inside AuthPage
-  const signInWithGoogleAccount = useCallback(async (): Promise<boolean> => {
+  const signInWithGoogleAccount = useCallback(async (): Promise<{ ok: boolean; error?: string }> => {
     try {
-      await signInWithGoogle();
+      const cred = await signInWithGoogle();
+      if (!cred) {
+        // Redirect flow initiated on mobile standalone browser
+        return { ok: false };
+      }
       showToast(
         'success',
         lang === 'bn' ? 'সফলভাবে Google সাইন ইন সম্পন্ন হয়েছে।' : 'Signed in with Google successfully.',
       );
-      return true;
+      return { ok: true };
     } catch (error) {
       const msg = error instanceof Error ? error.message : 'Sign-in cancelled';
-      if (!msg.includes('popup-closed-by-user')) {
-        showToast('error', formatFirebaseAuthError(error, lang));
+      if (msg.includes('popup-closed-by-user')) {
+        return { ok: false };
       }
-      return false;
+      const friendly = formatFirebaseAuthError(error, lang);
+      showToast('error', friendly);
+      return { ok: false, error: friendly };
     }
   }, [lang, showToast]);
 
@@ -593,20 +646,34 @@ export function MatrimonyProvider({ children }: { children: React.ReactNode }) {
           updatedAt: serverTimestamp(),
         };
 
-        const batch = writeBatch(db);
-        batch.set(doc(db, 'users', uid), userAccountPayload);
-        batch.set(doc(db, 'profiles', profileId), publicProfilePayload);
-        batch.set(doc(db, 'profiles', profileId, 'private', 'contact'), privateContactPayload);
-        await batch.commit();
-
-        await Promise.all([loadDirectoryProfiles(), loadUserWorkspace(cred.user)]);
-        showToast(
-          'success',
-          lang === 'bn'
-            ? `স্বাগতম ${displayName}! আপনার অ্যাকাউন্ট ও বায়োডাটা (${profileCode}) তৈরি হয়েছে।`
-            : `Welcome ${displayName}! Your account and biodata (${profileCode}) are ready.`,
-        );
-        return { ok: true };
+        try {
+          const batch = writeBatch(db);
+          batch.set(doc(db, 'users', uid), userAccountPayload);
+          batch.set(doc(db, 'profiles', profileId), publicProfilePayload);
+          batch.set(doc(db, 'profiles', profileId, 'private', 'contact'), privateContactPayload);
+          await batch.commit();
+          await Promise.all([loadDirectoryProfiles(), loadUserWorkspace(cred.user)]);
+          showToast(
+            'success',
+            lang === 'bn'
+              ? `স্বাগতম ${displayName}! আপনার অ্যাকাউন্ট ও বায়োডাটা (${profileCode}) তৈরি হয়েছে।`
+              : `Welcome ${displayName}! Your account and biodata (${profileCode}) are ready.`,
+          );
+          return { ok: true };
+        } catch (dbError) {
+          console.error('Firestore profile save after auth signup failed:', dbError);
+          setAccount({
+            uid,
+            displayName,
+            email: contactEmail,
+            membershipPlan: 'free',
+            contactCredits: 0,
+            myProfileId: profileId,
+            preferredLang: langRef.current,
+          });
+          showToast('info', formatFirebaseAuthError(dbError, lang));
+          return { ok: true };
+        }
       } catch (error) {
         return { ok: false, error: formatFirebaseAuthError(error, lang) };
       }

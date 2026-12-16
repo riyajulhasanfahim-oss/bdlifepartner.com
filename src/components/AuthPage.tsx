@@ -143,8 +143,12 @@ export function AuthPage({
     setErrorMsg(null);
     setBusy(true);
     try {
-      const ok = await signInWithGoogleAccount();
-      if (ok) onSuccess();
+      const res = await signInWithGoogleAccount();
+      if (res.ok) {
+        onSuccess();
+      } else if (res.error) {
+        setErrorMsg(res.error);
+      }
     } finally {
       setBusy(false);
     }

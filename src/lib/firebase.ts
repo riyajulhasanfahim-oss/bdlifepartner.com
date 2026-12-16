@@ -2,10 +2,12 @@ import { initializeApp } from 'firebase/app';
 import {
   createUserWithEmailAndPassword,
   getAuth,
+  getRedirectResult,
   GoogleAuthProvider,
   sendPasswordResetEmail,
   signInWithEmailAndPassword,
   signInWithPopup,
+  signInWithRedirect,
   signOut,
   updateProfile,
 } from 'firebase/auth';
@@ -100,8 +102,43 @@ export function normalizeAuthIdentifier(rawInput: string): string | null {
   return `bd_${normalizedPhone}@phone.bdlifepartner.com`;
 }
 
+function isInsideIframe(): boolean {
+  try {
+    return typeof window !== 'undefined' && window.self !== window.top;
+  } catch {
+    return true;
+  }
+}
+
 export async function signInWithGoogle() {
-  return signInWithPopup(auth, googleProvider);
+  try {
+    return await signInWithPopup(auth, googleProvider);
+  } catch (error) {
+    const code =
+      typeof error === 'object' && error !== null && 'code' in error
+        ? String((error as { code?: string }).code || '')
+        : '';
+    // On standalone mobile browsers (outside AI Studio iframe), fall back to redirect if popup is blocked
+    if (
+      !isInsideIframe() &&
+      (code === 'auth/popup-blocked' ||
+        code === 'auth/operation-not-supported-in-this-environment' ||
+        code === 'auth/cancelled-popup-request')
+    ) {
+      await signInWithRedirect(auth, googleProvider);
+      return null;
+    }
+    throw error;
+  }
+}
+
+export async function resolveGoogleRedirectResult() {
+  try {
+    return await getRedirectResult(auth);
+  } catch (error) {
+    console.error('Google redirect auth error:', error);
+    throw error;
+  }
 }
 
 export async function signInWithEmailPassword(email: string, password: string) {

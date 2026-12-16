@@ -287,8 +287,8 @@ function BorbodhuAppShell() {
 
       <Footer onNavigate={navigateTo} onQuickFilter={handleFooterQuickFilter} />
 
-      {/* Compact Floating Bottom App Install Prompt */}
-      <PWAInstallBar />
+      {/* Compact Floating Bottom App Install Prompt (hidden on Auth view to keep login clean) */}
+      {activeView !== 'auth' && <PWAInstallBar />}
 
       {/* Mobile-Friendly App-Style Bottom Navigation Bar (Opaque for zero GPU blur lag) */}
       <nav
