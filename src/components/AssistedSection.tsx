@@ -153,8 +153,8 @@ export const AssistedSection = memo(function AssistedSection({ showForm = false,
               </h3>
               <p className="mt-1 text-sm text-[#475569]">
                 {lang === 'bn'
-                  ? 'নিচের ফর্মটি পূরণ করুন। পূর্ব রামপুরা, ঢাকা অফিস থেকে আমাদের সিনিয়র ম্যাচমেকার আপনার সাথে যোগাযোগ করবেন।'
-                  : 'Submit your family preferences below. A senior matchmaker from our East Rampura, Dhaka office will get in touch.'}
+                  ? 'নিচের ফর্মটি পূরণ করুন। বসুন্ধরা আবাসিক এলাকা, বগাবাড়ী, বাইপাল, আশুলিয়া, ঢাকা অফিস থেকে আমাদের সিনিয়র ম্যাচমেকার আপনার সাথে যোগাযোগ করবেন।'
+                  : 'Submit your family preferences below. A senior matchmaker from our Bashundhara Residential Area, Bogabari, Baipail, Ashulia, Dhaka office will get in touch.'}
               </p>
 
               <form onSubmit={handleSubmit} className="mt-6 grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">

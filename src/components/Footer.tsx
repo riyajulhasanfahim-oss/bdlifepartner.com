@@ -20,21 +20,23 @@ export const Footer = memo(function Footer({ onNavigate, onQuickFilter }: Footer
             </p>
             <p className="text-sm text-blue-100/75 max-w-md leading-relaxed">
               {lang === 'bn'
-                ? '২০০৩ সাল থেকে বাংলাদেশ এবং বিশ্বব্যাপী প্রবাসী বাংলাদেশি পরিবারগুলোর জন্য গোপনীয়তা-সুরক্ষিত ও বিশ্বস্ত বিবাহ মাধ্যম।'
-                : 'Trusted Bangladeshi matrimony and family matchmaking platform serving Bangladesh and global diaspora families since 2003.'}
+                ? '২০২৭ সাল থেকে শুরু — বাংলাদেশ এবং বিশ্বব্যাপী প্রবাসী বাংলাদেশি পরিবারগুলোর জন্য গোপনীয়তা-সুরক্ষিত ও বিশ্বস্ত বিবাহ মাধ্যম।'
+                : 'Starting from 2027 — Trusted Bangladeshi matrimony and family matchmaking platform serving Bangladesh and global diaspora families.'}
             </p>
             <p className="text-xs text-blue-200/75 leading-relaxed">
-              {lang === 'bn' ? 'সাপোর্ট:' : 'Support:'}{' '}
+              {lang === 'bn' ? 'হেল্প লাইন:' : 'Helpline:'}{' '}
               <a
-                href="tel:+8801352950998"
+                href="tel:+8801819466864"
                 className="font-mono-tabular font-semibold text-[#FACC15] hover:underline"
               >
-                +8801352950998
+                {lang === 'bn' ? '০১৮১৯৪৬৬৮৬৪' : '01819466864'}
               </a>{' '}
               · support@bdlifepartner.com
               <br />
               <span className="text-blue-200/60">
-                Shop 411–414, 3rd Floor, Molla Tower, 464 East Rampura, Dhaka 1219
+                {lang === 'bn'
+                  ? 'অফিসের ঠিকানা: বসুন্ধরা আবাসিক এলাকা, বগাবাড়ী, বাইপাল, আশুলিয়া, ঢাকা'
+                  : 'Office: Bashundhara Residential Area, Bogabari, Baipail, Ashulia, Dhaka'}
               </span>
             </p>
           </div>

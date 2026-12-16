@@ -43,7 +43,7 @@ export const TrustAndHelp = memo(function TrustAndHelp({ mode, onOpenBiodataMake
     {
       num: '04.',
       titleBn: 'দেশ ও বিশ্বব্যাপী প্রবাসী বাংলাদেশি নেটওয়ার্ক',
-      titleEn: 'Bangladesh & Global NRB Reach Since 2003',
+      titleEn: 'Bangladesh & Global NRB Reach (Est. 2027)',
       descBn:
         'ঢাকা, চট্টগ্রাম, সিলেটসহ ৬৪ জেলা এবং যুক্তরাষ্ট্র, যুক্তরাজ্য, কানাডা, অস্ট্রেলিয়া ও মধ্যপ্রাচ্যের প্রতিষ্ঠিত বাংলাদেশি পরিবারগুলো এক প্ল্যাটফর্মে যুক্ত।',
       descEn:
@@ -58,7 +58,7 @@ export const TrustAndHelp = memo(function TrustAndHelp({ mode, onOpenBiodataMake
         <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 pb-6 border-b border-[#DCE4F0]">
           <div>
             <p className="text-xs font-semibold tracking-wide text-[#1D4ED8] mb-1">
-              {lang === 'bn' ? '২০০৩ সাল থেকে পারিবারিক আস্থা' : 'Serving Bangladeshi Families Since 2003'}
+              {lang === 'bn' ? '২০২৭ সাল থেকে শুরু · পারিবারিক আস্থা' : 'Starting from 2027 · Serving Bangladeshi Families'}
             </p>
             <h2 className="text-2xl sm:text-3xl font-bold text-[#0F172A]">
               {lang === 'bn' ? 'কেন পরিবারগুলো bdlifepartner বেছে নেয়' : 'Why Families Trust bdlifepartner'}
@@ -152,7 +152,9 @@ export const TrustAndHelp = memo(function TrustAndHelp({ mode, onOpenBiodataMake
                     {lang === 'bn' ? 'অফিসের ঠিকানা' : 'Dhaka Office Address'}
                   </dt>
                   <dd className="text-[#0F172A] font-medium">
-                    Shop 411–414, 3rd Floor, Molla Tower, 464 East Rampura, Dhaka 1219, Bangladesh
+                    {lang === 'bn'
+                      ? 'বসুন্ধরা আবাসিক এলাকা, বগাবাড়ী, বাইপাল, আশুলিয়া, ঢাকা'
+                      : 'Bashundhara Residential Area, Bogabari, Baipail, Ashulia, Dhaka'}
                   </dd>
                 </div>
               </div>
@@ -160,11 +162,11 @@ export const TrustAndHelp = memo(function TrustAndHelp({ mode, onOpenBiodataMake
                 <Phone className="w-4 h-4 text-[#1D4ED8] mt-1 shrink-0" />
                 <div>
                   <dt className="text-xs text-[#64748B]">
-                    {lang === 'bn' ? 'হেল্পলাইন / বিকাশ-নগদ সহায়তা' : 'Helpline & Office Phone'}
+                    {lang === 'bn' ? 'হেল্প লাইন' : 'Helpline'}
                   </dt>
                   <dd className="font-mono-tabular text-[#0F172A] font-semibold">
-                    <a href="tel:+8801352950998" className="hover:text-[#1D4ED8] transition-colors">
-                      +8801352950998
+                    <a href="tel:+8801819466864" className="hover:text-[#1D4ED8] transition-colors">
+                      {lang === 'bn' ? '০১৮১৯৪৬৬৮৬৪' : '01819466864'}
                     </a>
                   </dd>
                 </div>

@@ -161,13 +161,13 @@ export const MEMBERSHIP_PLANS: PlanDefinition[] = [
     featuresBn: [
       'সর্বোচ্চ গোপনীয়তায় ব্যক্তিগত সিনিয়র ঘটক সেবা (১ বছর)',
       'পেশাগত ও পারিবারিক পটভূমি যাচাইসহ বাছাইকৃত প্রস্তাব',
-      'সরাসরি রামপুরা ঢাকা অফিসে পারিবারিক পরামর্শ সুবিধা',
+      'সরাসরি আশুলিয়া, ঢাকা অফিসে পারিবারিক পরামর্শ সুবিধা',
       '৩৬৫ দিনের মেয়াদ + ৯০টি অনলাইন যোগাযোগ আনলক',
     ],
     featuresEn: [
       'Confidential 1-year personal senior matchmaker service',
       'Vetted proposals aligned with family & career expectations',
-      'In-person family consultations at East Rampura, Dhaka office',
+      'In-person family consultations at Ashulia, Dhaka office',
       '365 days validity + 90 online contact unlocks',
     ],
   },
