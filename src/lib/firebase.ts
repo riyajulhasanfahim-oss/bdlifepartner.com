@@ -83,23 +83,13 @@ export function handleFirestoreError(
 }
 
 /**
- * Converts either an email address or a mobile number into a valid Firebase Auth email.
- * If the user enters an email (contains '@'), returns it normalized.
- * If the user enters a mobile number (e.g., 01712345678 or +8801712345678), normalizes
- * digits into a deterministic synthetic address for Firebase Email/Password auth.
+ * Normalizes and validates a real email address for Firebase Email/Password authentication.
+ * Accounts strictly use real emails so Firebase's free password-reset link works for everyone.
  */
 export function normalizeAuthIdentifier(rawInput: string): string | null {
   const trimmed = rawInput.trim().toLowerCase();
   if (!trimmed) return null;
-  if (trimmed.includes('@')) {
-    return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmed) ? trimmed : null;
-  }
-  const digits = trimmed.replace(/\D/g, '');
-  if (digits.length < 8 || digits.length > 15) return null;
-  // Normalize Bangladeshi local 01XXXXXXXXX -> 8801XXXXXXXXX for consistent login
-  const normalizedPhone =
-    digits.length === 11 && digits.startsWith('01') ? `88${digits}` : digits;
-  return `bd_${normalizedPhone}@phone.bdlifepartner.com`;
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmed) ? trimmed : null;
 }
 
 function isInsideIframe(): boolean {

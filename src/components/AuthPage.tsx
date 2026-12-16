@@ -237,8 +237,8 @@ export function AuthPage({
               </h1>
               <p className="mt-1.5 text-sm text-[#475569] leading-relaxed">
                 {isBn
-                  ? 'সদস্য ও ঘটকের ক্লায়েন্টরা এখানে মোবাইল নম্বর বা ইমেইল ও পাসওয়ার্ড দিয়ে সাইন ইন করুন।'
-                  : 'Members and assisted matchmaking clients can sign in below using mobile number or email and password.'}
+                  ? 'সদস্য ও ঘটকের ক্লায়েন্টরা এখানে ইমেইল ও পাসওয়ার্ড দিয়ে সাইন ইন করুন।'
+                  : 'Members and assisted matchmaking clients can sign in below using email and password.'}
               </p>
             </div>
 
@@ -258,7 +258,7 @@ export function AuthPage({
             <div className="relative flex items-center justify-center py-1">
               <div className="border-t border-[#E2E8F0] w-full" />
               <span className="bg-white px-3 text-xs text-[#64748B] whitespace-nowrap">
-                {isBn ? 'অথবা মোবাইল বা ইমেইল দিয়ে সাইন ইন করুন' : 'Or sign in with mobile or email'}
+                {isBn ? 'অথবা ইমেইল ও পাসওয়ার্ড দিয়ে সাইন ইন করুন' : 'Or sign in with email & password'}
               </span>
               <div className="border-t border-[#E2E8F0] w-full" />
             </div>
@@ -278,22 +278,22 @@ export function AuthPage({
                   htmlFor="auth-identifier"
                   className="block text-sm font-bold text-[#081A4B] mb-1.5"
                 >
-                  {isBn ? 'মোবাইল নম্বর' : 'Mobile Number or Email'}
+                  {isBn ? 'ইমেইল ঠিকানা' : 'Email Address'}
                 </label>
                 <input
                   id="auth-identifier"
-                  type="text"
+                  type="email"
                   required
-                  autoComplete="username"
+                  autoComplete="email"
                   value={identifier}
                   onChange={(e) => setIdentifier(e.target.value)}
-                  placeholder={isBn ? '017XXXXXXXX অথবা example@email.com' : '017XXXXXXXX or you@email.com'}
+                  placeholder="name@gmail.com"
                   className="w-full min-h-[48px] px-4 py-2.5 rounded-xl border border-[#CBD5E1] bg-white text-sm text-[#0F172A] focus:outline-none focus:border-[#1D4ED8] focus:ring-2 focus:ring-[#1D4ED8]/20"
                 />
                 <p className="mt-1.5 text-xs text-[#64748B]">
                   {isBn
-                    ? 'অ্যাকাউন্টে মোবাইল নম্বর নেই? ইমেইল লিখুন।'
-                    : 'No mobile number linked? Enter your email address.'}
+                    ? 'পাসওয়ার্ড ভুলে গেলে এই ইমেইলেই ফ্রি রিসেট লিংক পাঠানো যাবে।'
+                    : 'Use your registered email so free password reset links can reach you.'}
                 </p>
               </div>
 
@@ -463,7 +463,23 @@ export function AuthPage({
 
                 <div>
                   <label className="block text-xs font-bold text-[#081A4B] mb-1">
-                    {isBn ? 'মোবাইল নম্বর *' : 'Mobile Number *'}
+                    {isBn ? 'ইমেইল ঠিকানা (লগইনের জন্য) *' : 'Email Address (For Login) *'}
+                  </label>
+                  <input
+                    type="email"
+                    required
+                    autoComplete="email"
+                    maxLength={120}
+                    value={regForm.email}
+                    onChange={(e) => setRegForm({ ...regForm, email: e.target.value })}
+                    placeholder="name@gmail.com"
+                    className="w-full min-h-[44px] px-3.5 py-2 rounded-xl border border-[#CBD5E1] bg-white text-sm focus:outline-none focus:border-[#1D4ED8]"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-[#081A4B] mb-1">
+                    {isBn ? 'যোগাযোগের মোবাইল নম্বর *' : 'Contact Mobile Number *'}
                   </label>
                   <input
                     type="tel"
@@ -474,20 +490,6 @@ export function AuthPage({
                     onChange={(e) => setRegForm({ ...regForm, phone: e.target.value })}
                     placeholder="017XXXXXXXX"
                     className="w-full min-h-[44px] px-3.5 py-2 rounded-xl border border-[#CBD5E1] bg-white text-sm font-mono-tabular focus:outline-none focus:border-[#1D4ED8]"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-xs font-bold text-[#081A4B] mb-1">
-                    {isBn ? 'ইমেইল (ঐচ্ছিক)' : 'Email (Optional)'}
-                  </label>
-                  <input
-                    type="email"
-                    maxLength={120}
-                    value={regForm.email || ''}
-                    onChange={(e) => setRegForm({ ...regForm, email: e.target.value })}
-                    placeholder="name@email.com"
-                    className="w-full min-h-[44px] px-3.5 py-2 rounded-xl border border-[#CBD5E1] bg-white text-sm focus:outline-none focus:border-[#1D4ED8]"
                   />
                 </div>
 

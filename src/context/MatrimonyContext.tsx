@@ -82,7 +82,7 @@ export interface ProfileFormPayload {
 export interface RegisterAccountPayload {
   fullName: string;
   phone: string;
-  email?: string;
+  email: string;
   password: string;
   managedBy: PublicProfile['managedBy'];
   gender: PublicProfile['gender'];
@@ -185,8 +185,8 @@ function formatFirebaseAuthError(error: unknown, lang: Language): string {
   }
   if (combined.includes('email-already-in-use')) {
     return isBn
-      ? 'এই মোবাইল নম্বর বা ইমেইল দিয়ে ইতিমধ্যেই অ্যাকাউন্ট তৈরি করা আছে। অনুগ্রহ করে সাইন ইন করুন।'
-      : 'An account already exists with this mobile number or email. Please sign in instead.';
+      ? 'এই ইমেইল দিয়ে ইতিমধ্যেই অ্যাকাউন্ট তৈরি করা আছে। অনুগ্রহ করে সাইন ইন করুন।'
+      : 'An account already exists with this email address. Please sign in instead.';
   }
   if (
     combined.includes('invalid-credential') ||
@@ -194,8 +194,8 @@ function formatFirebaseAuthError(error: unknown, lang: Language): string {
     combined.includes('user-not-found')
   ) {
     return isBn
-      ? 'মোবাইল নম্বর/ইমেইল অথবা পাসওয়ার্ড সঠিক নয়। আবার চেষ্টা করুন।'
-      : 'Invalid mobile/email or password. Please check and try again.';
+      ? 'ইমেইল অথবা পাসওয়ার্ড সঠিক নয়। আবার চেষ্টা করুন।'
+      : 'Invalid email or password. Please check and try again.';
   }
   if (combined.includes('weak-password')) {
     return isBn
@@ -547,8 +547,8 @@ export function MatrimonyProvider({ children }: { children: React.ReactNode }) {
           ok: false,
           error:
             lang === 'bn'
-              ? 'অনুগ্রহ করে সঠিক মোবাইল নম্বর (যেমন 017XXXXXXXX) অথবা বৈধ ইমেইল লিখুন।'
-              : 'Please enter a valid mobile number or email address.',
+              ? 'অনুগ্রহ করে সঠিক ইমেইল ঠিকানা লিখুন (যেমন name@gmail.com)।'
+              : 'Please enter a valid email address (e.g., name@gmail.com).',
         };
       }
       try {
@@ -567,15 +567,14 @@ export function MatrimonyProvider({ children }: { children: React.ReactNode }) {
 
   const registerWithCredentials = useCallback(
     async (payload: RegisterAccountPayload): Promise<{ ok: boolean; error?: string }> => {
-      const primaryIdentifier = payload.email?.trim() || payload.phone.trim();
-      const authEmail = normalizeAuthIdentifier(primaryIdentifier);
+      const authEmail = normalizeAuthIdentifier(payload.email);
       if (!authEmail) {
         return {
           ok: false,
           error:
             lang === 'bn'
-              ? 'অনুগ্রহ করে সঠিক মোবাইল নম্বর বা ইমেইল দিন।'
-              : 'Please enter a valid mobile number or email.',
+              ? 'অনুগ্রহ করে সঠিক ইমেইল ঠিকানা দিন (যেমন name@gmail.com)। পাসওয়ার্ড ভুলে গেলে এই ইমেইলেই ফ্রি রিসেট লিংক যাবে।'
+              : 'Please enter a valid email address (e.g., name@gmail.com). Password reset links are sent to this email.',
         };
       }
 
@@ -586,7 +585,7 @@ export function MatrimonyProvider({ children }: { children: React.ReactNode }) {
         const profileCode = `BB-${Math.floor(50000 + Math.random() * 49000)}`;
         const division = BANGLADESH_DISTRICTS_DIVISIONS[payload.homeDistrict] || 'Dhaka';
         const displayName = sanitizeText(payload.fullName, 100);
-        const contactEmail = sanitizeText(payload.email?.trim() || authEmail, 120);
+        const contactEmail = sanitizeText(authEmail, 120);
 
         const userAccountPayload = {
           uid,
