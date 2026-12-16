@@ -168,39 +168,61 @@ function formatFirebaseAuthError(error: unknown, lang: Language): string {
       ? String((error as { code?: string }).code || '')
       : '';
   const msg = error instanceof Error ? error.message : String(error);
+  const combined = `${code} ${msg}`.toLowerCase();
   const isBn = lang === 'bn';
 
-  if (code.includes('email-already-in-use') || msg.includes('email-already-in-use')) {
+  if (combined.includes('unauthorized-domain')) {
+    const host = typeof window !== 'undefined' ? window.location.hostname : '';
+    return isBn
+      ? `এই ডোমেইনটি (${host}) Firebase-এর Authorized domains-এ যুক্ত নেই। Firebase Console → Authentication → Settings → Authorized domains-এ "${host}" যোগ করুন।`
+      : `This domain (${host}) is not authorized in Firebase. Add "${host}" in Firebase Console → Authentication → Settings → Authorized domains.`;
+  }
+  if (combined.includes('configuration-not-found')) {
+    return isBn
+      ? 'নতুন Firebase প্রজেক্টে এখনো Authentication চালু করা হয়নি। Firebase Console → Authentication → Get Started এ গিয়ে Google এবং Email/Password চালু করুন।'
+      : 'Firebase Authentication is not enabled yet for this project. Open Firebase Console → Authentication → Get Started and enable Google & Email/Password.';
+  }
+  if (combined.includes('email-already-in-use')) {
     return isBn
       ? 'এই মোবাইল নম্বর বা ইমেইল দিয়ে ইতিমধ্যেই অ্যাকাউন্ট তৈরি করা আছে। অনুগ্রহ করে সাইন ইন করুন।'
       : 'An account already exists with this mobile number or email. Please sign in instead.';
   }
   if (
-    code.includes('invalid-credential') ||
-    code.includes('wrong-password') ||
-    code.includes('user-not-found')
+    combined.includes('invalid-credential') ||
+    combined.includes('wrong-password') ||
+    combined.includes('user-not-found')
   ) {
     return isBn
       ? 'মোবাইল নম্বর/ইমেইল অথবা পাসওয়ার্ড সঠিক নয়। আবার চেষ্টা করুন।'
       : 'Invalid mobile/email or password. Please check and try again.';
   }
-  if (code.includes('weak-password')) {
+  if (combined.includes('weak-password')) {
     return isBn
       ? 'পাসওয়ার্ড কমপক্ষে ৬ অক্ষরের হতে হবে।'
       : 'Password must be at least 6 characters long.';
   }
-  if (code.includes('operation-not-allowed') || msg.includes('operation-not-allowed')) {
+  if (combined.includes('operation-not-allowed')) {
     return isBn
-      ? 'Firebase Console থেকে Email/Password লগইন এখনো চালু করা হয়নি। Firebase Console → Authentication → Sign-in method থেকে Email/Password চালু করুন, অথবা Google-এর ব্যবহার চালিয়ে যান।'
-      : 'Email/Password sign-in is not yet enabled in Firebase Console (Authentication → Sign-in method). Enable it there or continue with Google.';
+      ? 'Firebase Console → Authentication → Sign-in method থেকে Google এবং Email/Password লগইন এখনো Enable করা হয়নি।'
+      : 'Sign-in provider is disabled. Enable Google and Email/Password in Firebase Console → Authentication → Sign-in method.';
   }
-  if (code.includes('too-many-requests')) {
+  if (combined.includes('popup-blocked')) {
+    return isBn
+      ? 'ব্রাউজার লগইন পপআপ ব্লক করেছে। পপআপ অনুমতি দিন অথবা মোবাইল নম্বর ও পাসওয়ার্ড দিয়ে লগইন করুন।'
+      : 'Browser blocked the sign-in popup. Allow popups or sign in with mobile/email & password.';
+  }
+  if (combined.includes('network-request-failed')) {
+    return isBn
+      ? 'ইন্টারনেট সংযোগে সমস্যা হয়েছে। সংযোগ যাচাই করে আবার চেষ্টা করুন।'
+      : 'Network connection error. Please check your internet and try again.';
+  }
+  if (combined.includes('too-many-requests')) {
     return isBn
       ? 'অনেকবার ভুল চেষ্টা করা হয়েছে। কিছুক্ষণ পর আবার চেষ্টা করুন।'
       : 'Too many failed attempts. Please wait a moment and try again.';
   }
   return isBn
-    ? 'লগইন বা রেজিস্ট্রেশন সম্পন্ন করা যায়নি। তথ্য যাচাই করে আবার চেষ্টা করুন।'
+    ? `লগইন সম্পন্ন করা যায়নি${code ? ` (${code})` : ''}। অনুগ্রহ করে আবার চেষ্টা করুন।`
     : msg || 'Authentication failed. Please try again.';
 }
 
