@@ -16,6 +16,7 @@ import type { QuickRegistrationDraft } from './HeroSearch';
 interface AuthPageProps {
   initialMode?: 'login' | 'register';
   onSuccess: () => void;
+  onAdminSuccess: () => void;
   onBackHome: () => void;
   onGoToAssisted: () => void;
 }
@@ -46,21 +47,29 @@ function GoogleLogoSvg() {
 export function AuthPage({
   initialMode = 'login',
   onSuccess,
+  onAdminSuccess,
   onBackHome,
   onGoToAssisted,
 }: AuthPageProps) {
   const {
     lang,
     user,
+    isAdmin,
+    adminEmail,
     signInWithGoogleAccount,
     signInWithCredentials,
+    submitAdminLoginStep1,
+    verifyAdminSecurityCode,
+    claimAdminCredentials,
     registerWithCredentials,
     requestPasswordReset,
   } = useMatrimony();
 
   const isBn = lang === 'bn';
 
-  const [mode, setMode] = useState<'login' | 'register' | 'reset'>(initialMode);
+  const [mode, setMode] = useState<'login' | 'register' | 'reset' | 'admin-code' | 'admin-setup'>(
+    initialMode,
+  );
   const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -68,6 +77,12 @@ export function AuthPage({
   const [resetSent, setResetSent] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+
+  // Two-step Admin verification state (held strictly in memory)
+  const [adminChallengeToken, setAdminChallengeToken] = useState<string | null>(null);
+  const [adminPendingEmail, setAdminPendingEmail] = useState('');
+  const [adminPendingPassword, setAdminPendingPassword] = useState('');
+  const [securityCode, setSecurityCode] = useState('');
 
   const [regForm, setRegForm] = useState<RegisterAccountPayload>({
     fullName: '',
@@ -112,8 +127,8 @@ export function AuthPage({
     }
   }, []);
 
-  // If already logged in, show quick continue card
-  if (user) {
+  // If already logged in (and not currently completing 2-step Admin verification), show quick continue card
+  if ((user || isAdmin) && mode !== 'admin-code' && mode !== 'admin-setup') {
     return (
       <section className="max-w-md mx-auto px-4 py-12 sm:py-16">
         <div className="bg-white rounded-3xl border border-[#D6E2FF] shadow-xl p-6 sm:p-8 text-center space-y-4">
@@ -124,14 +139,22 @@ export function AuthPage({
             {isBn ? 'আপনি লগইন করা আছেন' : 'You Are Signed In'}
           </h1>
           <p className="text-sm text-[#475569]">
-            {user.displayName || user.email}
+            {isAdmin ? adminEmail || user?.email : user?.displayName || user?.email}
           </p>
           <button
             type="button"
-            onClick={onSuccess}
+            onClick={isAdmin ? onAdminSuccess : onSuccess}
             className="w-full min-h-[48px] px-5 py-3 rounded-full text-sm font-bold text-white bg-gradient-to-r from-[#163B9E] to-[#2563EB] hover:from-[#1E40AF] hover:to-[#1D4ED8] inline-flex items-center justify-center gap-2 transition-colors cursor-pointer"
           >
-            <span>{isBn ? 'আমার ড্যাশবোর্ডে যান' : 'Go to My Dashboard'}</span>
+            <span>
+              {isAdmin
+                ? isBn
+                  ? 'এডমিন প্যানেলে যান'
+                  : 'Go to Admin Panel'
+                : isBn
+                  ? 'আমার ড্যাশবোর্ডে যান'
+                  : 'Go to My Dashboard'}
+            </span>
             <ArrowRight className="w-4 h-4" />
           </button>
         </div>
@@ -159,9 +182,87 @@ export function AuthPage({
     setErrorMsg(null);
     setBusy(true);
     try {
+      // Step 1: Check if this is the designated Admin email on the server
+      const adminStep1 = await submitAdminLoginStep1(identifier, password);
+      if (adminStep1.isAdminCandidate) {
+        if (adminStep1.needsSetup) {
+          setAdminPendingEmail(identifier.trim().toLowerCase());
+          setAdminPendingPassword(password);
+          setSecurityCode('');
+          setMode('admin-setup');
+          return;
+        }
+        if (adminStep1.requiresSecurityCode && adminStep1.challengeToken) {
+          setAdminChallengeToken(adminStep1.challengeToken);
+          setAdminPendingEmail(identifier.trim().toLowerCase());
+          setAdminPendingPassword(password);
+          setSecurityCode('');
+          setMode('admin-code');
+          return;
+        }
+        // Admin email entered with wrong password — block without falling through
+        setErrorMsg(
+          adminStep1.error ||
+            (isBn
+              ? 'এডমিন পাসওয়ার্ড সঠিক নয়। আবার চেষ্টা করুন।'
+              : 'Invalid admin password. Please try again.'),
+        );
+        return;
+      }
+
+      // Non-admin email: proceed strictly to normal User Panel sign-in
       const res = await signInWithCredentials(identifier, password);
       if (res.ok) {
         onSuccess();
+      } else if (res.error) {
+        setErrorMsg(res.error);
+      }
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleAdminCodeSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!adminChallengeToken) {
+      setMode('login');
+      return;
+    }
+    setErrorMsg(null);
+    setBusy(true);
+    try {
+      const res = await verifyAdminSecurityCode(
+        adminChallengeToken,
+        securityCode,
+        adminPendingPassword,
+      );
+      if (res.ok) {
+        setAdminChallengeToken(null);
+        setAdminPendingPassword('');
+        setSecurityCode('');
+        onAdminSuccess();
+      } else if (res.error) {
+        setErrorMsg(res.error);
+      }
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleAdminSetupSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setErrorMsg(null);
+    setBusy(true);
+    try {
+      const res = await claimAdminCredentials(
+        adminPendingEmail,
+        adminPendingPassword,
+        securityCode,
+      );
+      if (res.ok) {
+        setAdminPendingPassword('');
+        setSecurityCode('');
+        onAdminSuccess();
       } else if (res.error) {
         setErrorMsg(res.error);
       }
@@ -844,6 +945,174 @@ export function AuthPage({
                 type="button"
                 onClick={() => {
                   setErrorMsg(null);
+                  setMode('login');
+                }}
+                className="text-xs sm:text-sm font-bold text-[#1D4ED8] hover:underline cursor-pointer"
+              >
+                {isBn ? '← সাইন ইন পেজে ফিরে যান' : '← Back to Sign In'}
+              </button>
+            </div>
+          </div>
+        )}
+
+        {mode === 'admin-code' && (
+          <div className="space-y-5">
+            <div className="flex items-center gap-3">
+              <div className="w-11 h-11 rounded-2xl bg-[#081A4B] text-[#FACC15] flex items-center justify-center shrink-0">
+                <ShieldCheck className="w-6 h-6" />
+              </div>
+              <div>
+                <h1 className="text-xl sm:text-2xl font-bold text-[#081A4B]">
+                  {isBn ? 'সিকিউরিটি ভেরিফিকেশন কোড' : 'Security Verification Code'}
+                </h1>
+                <p className="text-xs sm:text-sm text-[#475569]">
+                  {isBn
+                    ? 'এডমিন প্যানেলে প্রবেশ করতে আপনার নির্ধারিত সিকিউরিটি কোডটি নিচের বক্সে লিখুন।'
+                    : 'Enter your designated admin security code below to enter the Admin Panel.'}
+                </p>
+              </div>
+            </div>
+
+            {errorMsg && (
+              <div
+                role="alert"
+                className="p-3.5 rounded-xl bg-red-50 border border-red-200 text-xs sm:text-sm text-red-800 leading-relaxed"
+              >
+                {errorMsg}
+              </div>
+            )}
+
+            <form onSubmit={handleAdminCodeSubmit} className="space-y-4">
+              <div>
+                <label
+                  htmlFor="admin-security-code"
+                  className="block text-sm font-bold text-[#081A4B] mb-1.5"
+                >
+                  {isBn ? 'সিকিউরিটি কোড *' : 'Security Code *'}
+                </label>
+                <input
+                  id="admin-security-code"
+                  type="password"
+                  required
+                  autoFocus
+                  autoComplete="one-time-code"
+                  value={securityCode}
+                  onChange={(e) => setSecurityCode(e.target.value)}
+                  placeholder={isBn ? 'সিকিউরিটি কোড লিখুন' : 'Enter security code'}
+                  className="w-full min-h-[50px] px-4 py-2.5 rounded-xl border-2 border-[#1D4ED8]/40 bg-[#F8FAFF] text-base font-mono-tabular tracking-widest text-[#081A4B] focus:outline-none focus:border-[#1D4ED8] focus:bg-white"
+                />
+              </div>
+
+              <button
+                type="submit"
+                disabled={busy}
+                className="w-full min-h-[48px] px-6 py-3 rounded-full bg-gradient-to-r from-[#081A4B] via-[#163B9E] to-[#2563EB] hover:from-[#0F2D7A] hover:to-[#1D4ED8] text-white text-sm font-extrabold inline-flex items-center justify-center gap-2 shadow-md shadow-[#1D4ED8]/25 transition-colors cursor-pointer"
+              >
+                <ShieldCheck className="w-4 h-4 text-[#FDE047]" />
+                <span>
+                  {busy
+                    ? isBn
+                      ? 'যাচাই হচ্ছে...'
+                      : 'Verifying...'
+                    : isBn
+                      ? 'ভেরিফাই ও এডমিন প্যানেলে প্রবেশ করুন'
+                      : 'Verify & Open Admin Panel'}
+                </span>
+              </button>
+            </form>
+
+            <div className="pt-3 border-t border-[#E8F0FE]">
+              <button
+                type="button"
+                onClick={() => {
+                  setErrorMsg(null);
+                  setAdminChallengeToken(null);
+                  setAdminPendingPassword('');
+                  setSecurityCode('');
+                  setMode('login');
+                }}
+                className="text-xs sm:text-sm font-bold text-[#1D4ED8] hover:underline cursor-pointer"
+              >
+                {isBn ? '← সাইন ইন পেজে ফিরে যান' : '← Back to Sign In'}
+              </button>
+            </div>
+          </div>
+        )}
+
+        {mode === 'admin-setup' && (
+          <div className="space-y-5">
+            <div className="flex items-center gap-3">
+              <div className="w-11 h-11 rounded-2xl bg-[#081A4B] text-[#FACC15] flex items-center justify-center shrink-0">
+                <ShieldCheck className="w-6 h-6" />
+              </div>
+              <div>
+                <h1 className="text-xl sm:text-2xl font-bold text-[#081A4B]">
+                  {isBn ? 'সিকিউরিটি ভেরিফিকেশন কোড' : 'Activate Admin Security Code'}
+                </h1>
+                <p className="text-xs sm:text-sm text-[#475569]">
+                  {isBn
+                    ? 'প্রথমবার এডমিন অ্যাক্সেস চালু করতে নিচের সিকিউরিটি বক্সে আপনার সিকিউরিটি কোডটি বসিয়ে নিশ্চিত করুন।'
+                    : 'Enter your designated security code below to activate two-step admin protection.'}
+                </p>
+              </div>
+            </div>
+
+            {errorMsg && (
+              <div
+                role="alert"
+                className="p-3.5 rounded-xl bg-red-50 border border-red-200 text-xs sm:text-sm text-red-800 leading-relaxed"
+              >
+                {errorMsg}
+              </div>
+            )}
+
+            <form onSubmit={handleAdminSetupSubmit} className="space-y-4">
+              <div>
+                <label
+                  htmlFor="admin-setup-code"
+                  className="block text-sm font-bold text-[#081A4B] mb-1.5"
+                >
+                  {isBn ? 'সিকিউরিটি কোড *' : 'Security Code *'}
+                </label>
+                <input
+                  id="admin-setup-code"
+                  type="password"
+                  required
+                  minLength={6}
+                  autoFocus
+                  autoComplete="one-time-code"
+                  value={securityCode}
+                  onChange={(e) => setSecurityCode(e.target.value)}
+                  placeholder={isBn ? 'সিকিউরিটি কোড লিখুন' : 'Enter security code'}
+                  className="w-full min-h-[50px] px-4 py-2.5 rounded-xl border-2 border-[#1D4ED8]/40 bg-[#F8FAFF] text-base font-mono-tabular tracking-widest text-[#081A4B] focus:outline-none focus:border-[#1D4ED8] focus:bg-white"
+                />
+              </div>
+
+              <button
+                type="submit"
+                disabled={busy}
+                className="w-full min-h-[48px] px-6 py-3 rounded-full bg-gradient-to-r from-[#081A4B] via-[#163B9E] to-[#2563EB] hover:from-[#0F2D7A] hover:to-[#1D4ED8] text-white text-sm font-extrabold inline-flex items-center justify-center gap-2 shadow-md shadow-[#1D4ED8]/25 transition-colors cursor-pointer"
+              >
+                <ShieldCheck className="w-4 h-4 text-[#FDE047]" />
+                <span>
+                  {busy
+                    ? isBn
+                      ? 'যাচাই হচ্ছে...'
+                      : 'Activating...'
+                    : isBn
+                      ? 'নিশ্চিত ও এডমিন প্যানেলে প্রবেশ করুন'
+                      : 'Confirm & Open Admin Panel'}
+                </span>
+              </button>
+            </form>
+
+            <div className="pt-3 border-t border-[#E8F0FE]">
+              <button
+                type="button"
+                onClick={() => {
+                  setErrorMsg(null);
+                  setAdminPendingPassword('');
+                  setSecurityCode('');
                   setMode('login');
                 }}
                 className="text-xs sm:text-sm font-bold text-[#1D4ED8] hover:underline cursor-pointer"

@@ -97,12 +97,22 @@ export interface RegisterAccountPayload {
   guardianRelation: string;
 }
 
+export interface AdminStep1Result {
+  ok: boolean;
+  isAdminCandidate: boolean;
+  needsSetup?: boolean;
+  requiresSecurityCode?: boolean;
+  challengeToken?: string;
+  error?: string;
+}
+
 interface MatrimonyContextValue {
   lang: Language;
   setLang: (lang: Language) => void;
   user: User | null;
   authReady: boolean;
   isAdmin: boolean;
+  adminEmail: string | null;
   account: UserAccount | null;
   profiles: PublicProfile[];
   myProfile: PublicProfile | null;
@@ -126,6 +136,17 @@ interface MatrimonyContextValue {
   signInWithCredentials: (
     identifier: string,
     password: string,
+  ) => Promise<{ ok: boolean; error?: string }>;
+  submitAdminLoginStep1: (email: string, password: string) => Promise<AdminStep1Result>;
+  verifyAdminSecurityCode: (
+    challengeToken: string,
+    securityCode: string,
+    passwordForFirebaseSync?: string,
+  ) => Promise<{ ok: boolean; error?: string }>;
+  claimAdminCredentials: (
+    email: string,
+    password: string,
+    securityCode: string,
   ) => Promise<{ ok: boolean; error?: string }>;
   registerWithCredentials: (
     payload: RegisterAccountPayload,
@@ -249,7 +270,10 @@ export function MatrimonyProvider({ children }: { children: React.ReactNode }) {
   const authNavigatorRef = useRef<((mode: 'login' | 'register') => void) | null>(null);
   const [user, setUser] = useState<User | null>(null);
   const [authReady, setAuthReady] = useState(false);
-  const [isAdmin, setIsAdmin] = useState(false);
+  // Verified two-step Admin session held strictly in React memory (never persisted to Web Storage)
+  const [adminSession, setAdminSession] = useState<{ token: string; email: string } | null>(null);
+  const isAdmin = Boolean(adminSession);
+  const adminEmail = adminSession?.email ?? null;
   const [account, setAccount] = useState<UserAccount | null>(null);
   const [firestoreProfiles, setFirestoreProfiles] = useState<PublicProfile[]>([]);
   const [myProfile, setMyProfile] = useState<PublicProfile | null>(null);
@@ -339,21 +363,6 @@ export function MatrimonyProvider({ children }: { children: React.ReactNode }) {
         }
         setAccount(acct);
 
-        // 1b. Determine verified admin status (owner email or admins registry)
-        const isBootstrapOwner =
-          Boolean(firebaseUser.emailVerified) &&
-          firebaseUser.email?.toLowerCase() === 'frofficialbd1@gmail.com';
-        if (isBootstrapOwner) {
-          setIsAdmin(true);
-        } else {
-          try {
-            const adminDoc = await getDoc(doc(db, 'admins', uid));
-            setIsAdmin(Boolean(firebaseUser.emailVerified) && adminDoc.exists());
-          } catch {
-            setIsAdmin(false);
-          }
-        }
-
         // 2. Load own profile & isolated private contact if present
         if (acct.myProfileId) {
           const profSnap = await getDoc(doc(db, 'profiles', acct.myProfileId));
@@ -440,10 +449,6 @@ export function MatrimonyProvider({ children }: { children: React.ReactNode }) {
           preferredLang: langRef.current,
         };
         setAccount((prev) => prev ?? fallbackAcct);
-        setIsAdmin(
-          Boolean(firebaseUser.emailVerified) &&
-            firebaseUser.email?.toLowerCase() === 'frofficialbd1@gmail.com',
-        );
       }
     },
     [],
@@ -473,7 +478,6 @@ export function MatrimonyProvider({ children }: { children: React.ReactNode }) {
       if (firebaseUser) {
         void loadUserWorkspace(firebaseUser);
       } else {
-        setIsAdmin(false);
         setAccount(null);
         setMyProfile(null);
         setMyPrivateContact(null);
@@ -515,6 +519,18 @@ export function MatrimonyProvider({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
+  const clearAdminSession = useCallback(async () => {
+    setAdminSession((prev) => {
+      if (prev?.token) {
+        void fetch('/api/admin/logout', {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${prev.token}` },
+        }).catch(() => {});
+      }
+      return null;
+    });
+  }, []);
+
   // Invoked ONLY by the explicit "Continue with Google" button inside AuthPage
   const signInWithGoogleAccount = useCallback(async (): Promise<{ ok: boolean; error?: string }> => {
     try {
@@ -523,6 +539,7 @@ export function MatrimonyProvider({ children }: { children: React.ReactNode }) {
         // Redirect flow initiated on mobile standalone browser
         return { ok: false };
       }
+      await clearAdminSession();
       showToast(
         'success',
         lang === 'bn' ? 'সফলভাবে Google সাইন ইন সম্পন্ন হয়েছে।' : 'Signed in with Google successfully.',
@@ -537,7 +554,7 @@ export function MatrimonyProvider({ children }: { children: React.ReactNode }) {
       showToast('error', friendly);
       return { ok: false, error: friendly };
     }
-  }, [lang, showToast]);
+  }, [lang, showToast, clearAdminSession]);
 
   const signInWithCredentials = useCallback(
     async (identifier: string, password: string): Promise<{ ok: boolean; error?: string }> => {
@@ -553,6 +570,7 @@ export function MatrimonyProvider({ children }: { children: React.ReactNode }) {
       }
       try {
         await signInWithEmailPassword(authEmail, password);
+        await clearAdminSession();
         showToast(
           'success',
           lang === 'bn' ? 'সফলভাবে সাইন ইন সম্পন্ন হয়েছে।' : 'Signed in successfully.',
@@ -560,6 +578,181 @@ export function MatrimonyProvider({ children }: { children: React.ReactNode }) {
         return { ok: true };
       } catch (error) {
         return { ok: false, error: formatFirebaseAuthError(error, lang) };
+      }
+    },
+    [lang, showToast, clearAdminSession],
+  );
+
+  const submitAdminLoginStep1 = useCallback(
+    async (email: string, password: string): Promise<AdminStep1Result> => {
+      try {
+        const res = await fetch('/api/admin/login-step1', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email: email.trim().toLowerCase(), password }),
+        });
+        const data = (await res.json().catch(() => ({}))) as Partial<AdminStep1Result>;
+        if (!data.isAdminCandidate) {
+          return { ok: false, isAdminCandidate: false };
+        }
+        if (res.status === 429) {
+          return {
+            ok: false,
+            isAdminCandidate: true,
+            error:
+              lang === 'bn'
+                ? 'অনেকবার ভুল চেষ্টা করা হয়েছে। অনুগ্রহ করে কিছুক্ষণ পর আবার চেষ্টা করুন।'
+                : 'Too many authentication attempts. Please try again shortly.',
+          };
+        }
+        if (data.needsSetup) {
+          return { ok: true, isAdminCandidate: true, needsSetup: true };
+        }
+        if (res.ok && data.ok && data.requiresSecurityCode && data.challengeToken) {
+          return {
+            ok: true,
+            isAdminCandidate: true,
+            requiresSecurityCode: true,
+            challengeToken: data.challengeToken,
+          };
+        }
+        return {
+          ok: false,
+          isAdminCandidate: true,
+          error:
+            lang === 'bn'
+              ? 'এডমিন পাসওয়ার্ড সঠিক নয়। সঠিক পাসওয়ার্ড দিয়ে আবার চেষ্টা করুন।'
+              : 'Invalid admin password. Please try again.',
+        };
+      } catch {
+        return { ok: false, isAdminCandidate: false };
+      }
+    },
+    [lang],
+  );
+
+  const verifyAdminSecurityCode = useCallback(
+    async (
+      challengeToken: string,
+      securityCode: string,
+      passwordForFirebaseSync?: string,
+    ): Promise<{ ok: boolean; error?: string }> => {
+      try {
+        const res = await fetch('/api/admin/verify-code', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ challengeToken, securityCode: securityCode.trim() }),
+        });
+        const data = (await res.json().catch(() => ({}))) as {
+          ok?: boolean;
+          adminToken?: string;
+          email?: string;
+          error?: string;
+        };
+        if (res.status === 429) {
+          return {
+            ok: false,
+            error:
+              lang === 'bn'
+                ? 'অনেকবার চেষ্টা করা হয়েছে। কিছুক্ষণ পর আবার চেষ্টা করুন।'
+                : 'Too many attempts. Please wait a moment and try again.',
+          };
+        }
+        if (!res.ok || !data.ok || !data.adminToken || !data.email) {
+          const expired = (data.error || '').toLowerCase().includes('expired');
+          return {
+            ok: false,
+            error: expired
+              ? lang === 'bn'
+                ? 'ভেরিফিকেশন সময় শেষ হয়েছে। অনুগ্রহ করে আবার ইমেইল ও পাসওয়ার্ড দিয়ে লগইন করুন।'
+                : 'Verification session expired. Please sign in again.'
+              : lang === 'bn'
+                ? 'সিকিউরিটি কোড সঠিক নয়। অনুগ্রহ করে সঠিক কোড বসিয়ে আবার চেষ্টা করুন।'
+                : 'Invalid security code. Please check and try again.',
+          };
+        }
+
+        setAdminSession({ token: data.adminToken, email: data.email });
+
+        if (passwordForFirebaseSync) {
+          void signInWithEmailPassword(data.email, passwordForFirebaseSync).catch(() => {
+            // Non-fatal: Admin Panel still opens via verified server session
+          });
+        }
+
+        showToast(
+          'success',
+          lang === 'bn'
+            ? 'সিকিউরিটি কোড যাচাই সফল! এডমিন প্যানেলে স্বাগতম।'
+            : 'Security code verified! Welcome to the Admin Panel.',
+        );
+        return { ok: true };
+      } catch {
+        return {
+          ok: false,
+          error:
+            lang === 'bn'
+              ? 'সার্ভারের সাথে সংযোগ স্থাপন করা যায়নি। আবার চেষ্টা করুন।'
+              : 'Could not reach verification server. Please try again.',
+        };
+      }
+    },
+    [lang, showToast],
+  );
+
+  const claimAdminCredentials = useCallback(
+    async (
+      email: string,
+      password: string,
+      securityCode: string,
+    ): Promise<{ ok: boolean; error?: string }> => {
+      try {
+        const res = await fetch('/api/admin/claim', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            email: email.trim().toLowerCase(),
+            password,
+            securityCode: securityCode.trim(),
+          }),
+        });
+        const data = (await res.json().catch(() => ({}))) as {
+          ok?: boolean;
+          adminToken?: string;
+          email?: string;
+          error?: string;
+        };
+        if (!res.ok || !data.ok || !data.adminToken || !data.email) {
+          return {
+            ok: false,
+            error:
+              lang === 'bn'
+                ? 'সিকিউরিটি কোড সেটআপ সম্পন্ন করা যায়নি। কমপক্ষে ৬ অক্ষরের কোড ও ৮ অক্ষরের পাসওয়ার্ড দিন।'
+                : data.error || 'Could not complete admin security setup.',
+          };
+        }
+
+        setAdminSession({ token: data.adminToken, email: data.email });
+
+        void signInWithEmailPassword(data.email, password).catch(() => {
+          // Non-fatal
+        });
+
+        showToast(
+          'success',
+          lang === 'bn'
+            ? 'এডমিন সিকিউরিটি সক্রিয় হয়েছে! এডমিন প্যানেলে স্বাগতম।'
+            : 'Admin security activated! Welcome to the Admin Panel.',
+        );
+        return { ok: true };
+      } catch {
+        return {
+          ok: false,
+          error:
+            lang === 'bn'
+              ? 'সার্ভারের সাথে সংযোগ স্থাপন করা যায়নি। আবার চেষ্টা করুন।'
+              : 'Could not reach server. Please try again.',
+        };
       }
     },
     [lang, showToast],
@@ -578,8 +771,19 @@ export function MatrimonyProvider({ children }: { children: React.ReactNode }) {
         };
       }
 
+      if (authEmail === 'ceodnsenterprise@gmail.com') {
+        return {
+          ok: false,
+          error:
+            lang === 'bn'
+              ? 'এই ইমেইলটি সংরক্ষিত। সাধারণ সদস্য অ্যাকাউন্টের জন্য অন্য ইমেইল ব্যবহার করুন।'
+              : 'This email is reserved. Please use a different email for a member account.',
+        };
+      }
+
       try {
         const cred = await registerWithEmailPassword(authEmail, payload.password, payload.fullName);
+        await clearAdminSession();
         const uid = cred.user.uid;
         const profileId = `prof_${uid.slice(0, 14)}`;
         const profileCode = `BB-${Math.floor(50000 + Math.random() * 49000)}`;
@@ -677,7 +881,7 @@ export function MatrimonyProvider({ children }: { children: React.ReactNode }) {
         return { ok: false, error: formatFirebaseAuthError(error, lang) };
       }
     },
-    [lang, showToast, loadDirectoryProfiles, loadUserWorkspace],
+    [lang, showToast, loadDirectoryProfiles, loadUserWorkspace, clearAdminSession],
   );
 
   const requestPasswordReset = useCallback(
@@ -703,12 +907,13 @@ export function MatrimonyProvider({ children }: { children: React.ReactNode }) {
   );
 
   const signOut = useCallback(async () => {
-    await signOutUser();
+    await clearAdminSession();
+    await signOutUser().catch(() => {});
     showToast(
       'info',
       lang === 'bn' ? 'আপনি সফলভাবে সাইন আউট করেছেন।' : 'Signed out successfully.',
     );
-  }, [lang, showToast]);
+  }, [lang, showToast, clearAdminSession]);
 
   const saveMyProfile = useCallback(
     async (payload: ProfileFormPayload) => {
@@ -1293,6 +1498,7 @@ export function MatrimonyProvider({ children }: { children: React.ReactNode }) {
       user,
       authReady,
       isAdmin,
+      adminEmail,
       account,
       profiles,
       myProfile,
@@ -1312,6 +1518,9 @@ export function MatrimonyProvider({ children }: { children: React.ReactNode }) {
       registerAuthNavigator,
       signInWithGoogleAccount,
       signInWithCredentials,
+      submitAdminLoginStep1,
+      verifyAdminSecurityCode,
+      claimAdminCredentials,
       registerWithCredentials,
       requestPasswordReset,
       signOut,
@@ -1333,6 +1542,7 @@ export function MatrimonyProvider({ children }: { children: React.ReactNode }) {
       user,
       authReady,
       isAdmin,
+      adminEmail,
       account,
       profiles,
       myProfile,
@@ -1352,6 +1562,9 @@ export function MatrimonyProvider({ children }: { children: React.ReactNode }) {
       registerAuthNavigator,
       signInWithGoogleAccount,
       signInWithCredentials,
+      submitAdminLoginStep1,
+      verifyAdminSecurityCode,
+      claimAdminCredentials,
       registerWithCredentials,
       requestPasswordReset,
       signOut,

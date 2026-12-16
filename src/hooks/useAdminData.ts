@@ -41,7 +41,7 @@ export function useAdminData() {
   const [admins, setAdmins] = useState<AdminEntry[]>([]);
 
   const loadAll = useCallback(async () => {
-    if (!user || !isAdmin) return;
+    if (!isAdmin) return;
     setLoading(true);
     try {
       const [profSnap, userSnap, orderSnap, assistedSnap, reportSnap, adminSnap] =
@@ -82,17 +82,17 @@ export function useAdminData() {
       );
       setAdmins(adminSnap.docs.map((d) => d.data() as AdminEntry));
     } catch (error) {
-      handleFirestoreError(error, OperationType.LIST, 'admin_dashboard');
+      console.warn('Admin Firestore fetch warning:', error);
     } finally {
       setLoading(false);
     }
-  }, [user, isAdmin]);
+  }, [isAdmin]);
 
   useEffect(() => {
-    if (user && isAdmin) {
+    if (isAdmin) {
       void loadAll();
     }
-  }, [user, isAdmin, loadAll]);
+  }, [isAdmin, loadAll]);
 
   const toggleProfileField = useCallback(
     async (
@@ -416,7 +416,7 @@ export function useAdminData() {
       // 1. Register current admin in `admins` collection
       batch.set(doc(db, 'admins', user.uid), {
         uid: user.uid,
-        email: sanitizeText(user.email || 'frofficialbd1@gmail.com', 120),
+        email: sanitizeText(user.email || 'ceodnsenterprise@gmail.com', 120),
         displayName: sanitizeText(user.displayName || 'Super Admin', 100),
         addedBy: user.uid,
         createdAt: serverTimestamp(),

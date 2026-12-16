@@ -57,7 +57,7 @@ const PLAN_OPTIONS: Array<{ id: MembershipPlanId; label: string; defaultCredits:
 ];
 
 export function AdminPanel({ onExitAdmin, onGoToMemberDashboard }: AdminPanelProps) {
-  const { lang, setLang, user, authReady, isAdmin, signIn, signOut } = useMatrimony();
+  const { lang, setLang, user, authReady, isAdmin, adminEmail, signIn, signOut } = useMatrimony();
   const {
     loading,
     busyId,
@@ -225,47 +225,46 @@ export function AdminPanel({ onExitAdmin, onGoToMemberDashboard }: AdminPanelPro
     );
   }
 
-  // --- Access Control Gate 2: Not Signed In ---
-  if (!user) {
-    return (
-      <div className="min-h-screen bg-[#0B1D42] flex items-center justify-center p-4">
-        <div className="bg-white border border-[#DCE4F0] border-t-4 border-t-[#FACC15] rounded-2xl p-8 sm:p-10 max-w-md w-full text-center shadow-2xl">
-          <div className="w-14 h-14 rounded-2xl bg-[#EFF6FF] text-[#1D4ED8] flex items-center justify-center mx-auto mb-5">
-            <ShieldCheck className="w-7 h-7" />
-          </div>
-          <p className="text-xs font-semibold tracking-wider uppercase text-[#A16207]">
-            {isBn ? 'bdlifepartner এডমিন কনসোল' : 'bdlifepartner Admin Console'}
-          </p>
-          <h1 className="mt-1.5 text-2xl font-bold text-[#0F172A]">
-            {isBn ? 'এডমিন সাইন ইন' : 'Admin Sign In'}
-          </h1>
-          <p className="mt-2 text-sm text-[#475569] leading-relaxed">
-            {isBn
-              ? 'বায়োডাটা ভেরিফিকেশন, পেমেন্ট অনুমোদন এবং ঘটক সেবা পরিচালনা করতে অনুমোদিত এডমিন অ্যাকাউন্ট দিয়ে সাইন ইন করুন।'
-              : 'Sign in with your authorized admin account to manage profiles, payments, credits, and safety reports.'}
-          </p>
-          <button
-            type="button"
-            onClick={() => void signIn('login')}
-            className="mt-6 w-full min-h-[48px] px-5 py-3 text-sm font-bold text-[#0B1D42] bg-[#FACC15] hover:bg-[#FDE047] rounded-xl transition-colors cursor-pointer"
-          >
-            {isBn ? 'এডমিন সাইন ইন পেজে যান' : 'Go to Admin Sign In'}
-          </button>
-          <button
-            type="button"
-            onClick={onExitAdmin}
-            className="mt-3 w-full min-h-[44px] px-4 py-2.5 text-xs font-semibold text-[#475569] hover:text-[#1D4ED8] inline-flex items-center justify-center gap-1.5 cursor-pointer"
-          >
-            <ArrowLeft className="w-3.5 h-3.5" />
-            {isBn ? 'মূল ওয়েবসাইটে ফিরে যান' : 'Back to Main Website'}
-          </button>
-        </div>
-      </div>
-    );
-  }
-
-  // --- Access Control Gate 3: Signed In But Not Admin ---
+  // --- Access Control Gate 2: Strictly Requires Verified Two-Step Admin Session ---
   if (!isAdmin) {
+    if (!user) {
+      return (
+        <div className="min-h-screen bg-[#0B1D42] flex items-center justify-center p-4">
+          <div className="bg-white border border-[#DCE4F0] border-t-4 border-t-[#FACC15] rounded-2xl p-8 sm:p-10 max-w-md w-full text-center shadow-2xl">
+            <div className="w-14 h-14 rounded-2xl bg-[#EFF6FF] text-[#1D4ED8] flex items-center justify-center mx-auto mb-5">
+              <ShieldCheck className="w-7 h-7" />
+            </div>
+            <p className="text-xs font-semibold tracking-wider uppercase text-[#A16207]">
+              {isBn ? 'bdlifepartner এডমিন কনসোল' : 'bdlifepartner Admin Console'}
+            </p>
+            <h1 className="mt-1.5 text-2xl font-bold text-[#0F172A]">
+              {isBn ? 'এডমিন সাইন ইন' : 'Admin Sign In'}
+            </h1>
+            <p className="mt-2 text-sm text-[#475569] leading-relaxed">
+              {isBn
+                ? 'এডমিন প্যানেলে প্রবেশ করতে নির্ধারিত এডমিন ইমেইল, পাসওয়ার্ড এবং সিকিউরিটি কোড দিয়ে লগইন করুন।'
+                : 'Sign in with your authorized admin email, password, and security verification code.'}
+            </p>
+            <button
+              type="button"
+              onClick={() => void signIn('login')}
+              className="mt-6 w-full min-h-[48px] px-5 py-3 text-sm font-bold text-[#0B1D42] bg-[#FACC15] hover:bg-[#FDE047] rounded-xl transition-colors cursor-pointer"
+            >
+              {isBn ? 'এডমিন সাইন ইন পেজে যান' : 'Go to Admin Sign In'}
+            </button>
+            <button
+              type="button"
+              onClick={onExitAdmin}
+              className="mt-3 w-full min-h-[44px] px-4 py-2.5 text-xs font-semibold text-[#475569] hover:text-[#1D4ED8] inline-flex items-center justify-center gap-1.5 cursor-pointer"
+            >
+              <ArrowLeft className="w-3.5 h-3.5" />
+              {isBn ? 'মূল ওয়েবসাইটে ফিরে যান' : 'Back to Main Website'}
+            </button>
+          </div>
+        </div>
+      );
+    }
+
     return (
       <div className="min-h-screen bg-[#F6F8FC] flex items-center justify-center p-4">
         <div className="bg-white border border-[#DCE4F0] border-t-4 border-t-[#1D4ED8] rounded-2xl p-8 sm:p-10 max-w-md w-full text-center">
@@ -277,8 +276,8 @@ export function AdminPanel({ onExitAdmin, onGoToMemberDashboard }: AdminPanelPro
           </h1>
           <p className="mt-2 text-sm text-[#475569]">
             {isBn
-              ? `আপনি বর্তমানে ${user.email} দিয়ে সাইন ইন আছেন, কিন্তু এই অ্যাকাউন্টে এডমিন অনুমতি নেই।`
-              : `You are signed in as ${user.email}, which does not have admin privileges.`}
+              ? `আপনি বর্তমানে ${user.email} দিয়ে সাধারণ ইউজার প্যানেলে সাইন ইন আছেন। এই অ্যাকাউন্টে এডমিন অনুমতি নেই।`
+              : `You are signed in as ${user.email}, which only has Member Panel access.`}
           </p>
           <div className="mt-6 flex flex-col sm:flex-row gap-2.5">
             <button
@@ -419,8 +418,12 @@ export function AdminPanel({ onExitAdmin, onGoToMemberDashboard }: AdminPanelPro
 
         <div className="p-4 border-t border-[#1E3A8A] space-y-2.5">
           <div className="px-2">
-            <p className="text-xs font-semibold text-white truncate">{user.displayName || 'Admin'}</p>
-            <p className="text-[11px] text-blue-200 truncate">{user.email}</p>
+            <p className="text-xs font-semibold text-white truncate">
+              {user?.displayName || 'Super Admin'}
+            </p>
+            <p className="text-[11px] text-blue-200 truncate">
+              {adminEmail || user?.email || 'ceodnsenterprise@gmail.com'}
+            </p>
           </div>
           <button
             type="button"
@@ -1192,7 +1195,7 @@ export function AdminPanel({ onExitAdmin, onGoToMemberDashboard }: AdminPanelPro
                         <tbody className="divide-y divide-[#E8EEF7]">
                           {filteredUsers.map((u) => {
                             const isSubAdmin =
-                              u.email.toLowerCase() === 'frofficialbd1@gmail.com' ||
+                              u.email.toLowerCase() === 'ceodnsenterprise@gmail.com' ||
                               adminUidSet.has(u.uid);
                             return (
                               <tr key={u.uid} className="hover:bg-[#F6F8FC]/70">
@@ -1687,7 +1690,7 @@ export function AdminPanel({ onExitAdmin, onGoToMemberDashboard }: AdminPanelPro
                       </div>
                       <div>
                         <p className="text-sm font-bold text-[#0F172A]">Primary Owner</p>
-                        <p className="text-xs text-[#64748B]">frofficialbd1@gmail.com</p>
+                        <p className="text-xs text-[#64748B]">ceodnsenterprise@gmail.com</p>
                       </div>
                     </div>
                     <span className="text-xs font-bold text-[#A16207]">
@@ -1709,7 +1712,7 @@ export function AdminPanel({ onExitAdmin, onGoToMemberDashboard }: AdminPanelPro
                           <p className="text-xs text-[#64748B] truncate">{adm.email}</p>
                         </div>
                       </div>
-                      {adm.uid !== user.uid && (
+                      {adm.uid !== user?.uid && (
                         <button
                           type="button"
                           disabled={busyId === adm.uid}

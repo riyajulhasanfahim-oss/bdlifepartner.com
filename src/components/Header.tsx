@@ -31,7 +31,9 @@ export function Header({ activeView, onNavigate }: HeaderProps) {
 
   const handlePrimaryAction = () => {
     setMobileOpen(false);
-    if (user) {
+    if (isAdmin) {
+      onNavigate('admin');
+    } else if (user) {
       onNavigate('dashboard');
     } else {
       void signIn('login');
@@ -84,13 +86,17 @@ export function Header({ activeView, onNavigate }: HeaderProps) {
             onClick={handlePrimaryAction}
             className="px-4 py-2 text-sm font-bold text-[#081A4B] bg-gradient-to-r from-[#FDE047] via-[#FACC15] to-[#F59E0B] hover:from-[#FEF08A] hover:to-[#FBBF24] rounded-lg shadow-sm shadow-[#F59E0B]/30 transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-offset-[#0F2D7A] focus-visible:ring-[#FACC15]"
           >
-            {user
+            {isAdmin
               ? lang === 'bn'
-                ? 'আমার ড্যাশবোর্ড'
-                : 'My Dashboard'
-              : lang === 'bn'
-                ? 'সাইন ইন'
-                : 'Sign In'}
+                ? 'এডমিন প্যানেল'
+                : 'Admin Panel'
+              : user
+                ? lang === 'bn'
+                  ? 'আমার ড্যাশবোর্ড'
+                  : 'My Dashboard'
+                : lang === 'bn'
+                  ? 'সাইন ইন'
+                  : 'Sign In'}
           </button>
 
           <button

@@ -51,7 +51,7 @@ function ViewFallback({ isBn }: { isBn: boolean }) {
 }
 
 function BorbodhuAppShell() {
-  const { lang, user, profiles, toast, clearToast, signIn, registerAuthNavigator } = useMatrimony();
+  const { lang, user, isAdmin, profiles, toast, clearToast, signIn, registerAuthNavigator } = useMatrimony();
   const [activeView, setActiveView] = useState<AppView>(() =>
     window.location.hash === '#admin' ? 'admin' : 'home',
   );
@@ -278,6 +278,7 @@ function BorbodhuAppShell() {
             <AuthPage
               initialMode={authPageMode}
               onSuccess={handleOpenDashboard}
+              onAdminSuccess={handleOpenAdmin}
               onBackHome={handleExitAdmin}
               onGoToAssisted={handleOpenAssisted}
             />
@@ -323,7 +324,9 @@ function BorbodhuAppShell() {
         <button
           type="button"
           onClick={() => {
-            if (user) {
+            if (isAdmin) {
+              navigateTo('admin');
+            } else if (user) {
               navigateTo('dashboard');
             } else {
               void signIn('login');
@@ -337,13 +340,17 @@ function BorbodhuAppShell() {
         >
           <UserCircle className="w-5 h-5" />
           <span>
-            {user
+            {isAdmin
               ? lang === 'bn'
-                ? 'ড্যাশবোর্ড'
-                : 'Account'
-              : lang === 'bn'
-                ? 'লগইন'
-                : 'Login'}
+                ? 'এডমিন'
+                : 'Admin'
+              : user
+                ? lang === 'bn'
+                  ? 'ড্যাশবোর্ড'
+                  : 'Account'
+                : lang === 'bn'
+                  ? 'লগইন'
+                  : 'Login'}
           </span>
         </button>
       </nav>
