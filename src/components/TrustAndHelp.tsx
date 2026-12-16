@@ -163,7 +163,9 @@ export const TrustAndHelp = memo(function TrustAndHelp({ mode, onOpenBiodataMake
                     {lang === 'bn' ? 'হেল্পলাইন / বিকাশ-নগদ সহায়তা' : 'Helpline & Office Phone'}
                   </dt>
                   <dd className="font-mono-tabular text-[#0F172A] font-semibold">
-                    +880 1912-131377
+                    <a href="tel:+8801352950998" className="hover:text-[#1D4ED8] transition-colors">
+                      +8801352950998
+                    </a>
                   </dd>
                 </div>
               </div>

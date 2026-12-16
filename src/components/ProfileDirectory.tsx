@@ -1,5 +1,5 @@
 import { memo } from 'react';
-import { Bookmark, Briefcase, Crown, MapPin, ShieldCheck, SlidersHorizontal } from 'lucide-react';
+import { Bookmark, Briefcase, Crown, Lock, MapPin, ShieldCheck, SlidersHorizontal } from 'lucide-react';
 import { useMatrimony } from '../context/MatrimonyContext';
 import { BANGLADESH_DISTRICT_BN, toBanglaDigits } from '../data/bilingual';
 import type { Language, PublicProfile, SearchFilters } from '../types/matrimony';
@@ -68,8 +68,9 @@ export const ProfileDirectory = memo(function ProfileDirectory({
   onResetFilters,
   hasActiveFilters,
 }: ProfileDirectoryProps) {
-  const { lang, shortlists, toggleShortlist } = useMatrimony();
+  const { lang, user, account, shortlists, contactUnlocks, toggleShortlist } = useMatrimony();
   const isBn = lang === 'bn';
+  const isPaidMember = Boolean(account && account.membershipPlan !== 'free');
 
   return (
     <section
@@ -186,6 +187,13 @@ export const ProfileDirectory = memo(function ProfileDirectory({
         <div className="mt-5 sm:mt-6 grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4 lg:gap-5">
           {profiles.map((profile) => {
             const isShortlisted = shortlists.some((s) => s.profileId === profile.id);
+            const isOwner = Boolean(user && profile.ownerId === user.uid);
+            const isUnlocked =
+              isOwner || contactUnlocks.some((u) => u.profileId === profile.id);
+            const isHiddenPhoto = profile.photoPrivacy === 'protected';
+            const canShowPhoto =
+              Boolean(profile.photoUrl) &&
+              (!isHiddenPhoto || isOwner || isPaidMember || isUnlocked);
 
             const genderLabel =
               profile.gender === 'bride'
@@ -213,13 +221,62 @@ export const ProfileDirectory = memo(function ProfileDirectory({
                 tabIndex={0}
                 className="group bg-white rounded-[18px] border border-[#DCE4F0] shadow-[0_6px_18px_-8px_rgba(11,29,66,0.16)] hover:border-[#60A5FA] hover:shadow-[0_12px_26px_-10px_rgba(29,78,216,0.22)] transition-all overflow-hidden flex flex-col cursor-pointer text-left focus:outline-none focus:ring-2 focus:ring-[#2563EB]"
               >
-                {/* Clean Circular Profile Avatar Header */}
-                <div className="relative pt-10 pb-5 px-3 bg-gradient-to-b from-[#EFF6FF] via-[#F5F8FF] to-white border-b border-[#E8EEF7] flex flex-col items-center justify-center">
-                  <ProfileAvatar
-                    gender={profile.gender}
-                    size="lg"
-                    className="group-hover:scale-105 transition-transform duration-300"
-                  />
+                {/* Borbodhu-Style Portrait Header: Shows Photo, Blurred Paid-Only Lock if Hidden, or Circular Profile Icon */}
+                <div className="relative aspect-[3/4] bg-gradient-to-b from-[#EFF6FF] via-[#F5F8FF] to-[#E8F0FE] overflow-hidden border-b border-[#E8EEF7]">
+                  {profile.photoUrl ? (
+                    canShowPhoto ? (
+                      <>
+                        <img
+                          src={profile.photoUrl}
+                          alt={`${profile.profileCode} portrait`}
+                          loading="lazy"
+                          decoding="async"
+                          referrerPolicy="no-referrer"
+                          className="w-full h-full object-cover object-top group-hover:scale-[1.03] transition-transform duration-300"
+                        />
+                        {isHiddenPhoto && (
+                          <span className="absolute bottom-2 left-2 z-10 inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#081A4B]/80 text-[#FDE047] text-[10px] font-bold">
+                            <Lock className="w-2.5 h-2.5" aria-hidden="true" />
+                            <span>{isBn ? 'হাইড ছবি' : 'Private Photo'}</span>
+                          </span>
+                        )}
+                      </>
+                    ) : (
+                      <div className="relative w-full h-full">
+                        <img
+                          src={profile.photoUrl}
+                          alt=""
+                          aria-hidden="true"
+                          loading="lazy"
+                          decoding="async"
+                          referrerPolicy="no-referrer"
+                          className="w-full h-full object-cover object-top blur-lg scale-110 opacity-65"
+                        />
+                        <div className="absolute inset-0 bg-[#081A4B]/55 flex flex-col items-center justify-center px-3 text-center">
+                          <div className="w-11 h-11 rounded-full bg-white/15 border border-[#FACC15]/70 flex items-center justify-center mb-2 text-[#FACC15]">
+                            <Lock className="w-5 h-5" aria-hidden="true" />
+                          </div>
+                          <p className="text-xs sm:text-sm font-bold text-white leading-snug">
+                            {isBn ? 'ছবি হাইড করা' : 'Photo Hidden'}
+                          </p>
+                          <p className="mt-1 text-[10px] sm:text-[11px] text-blue-100 leading-tight">
+                            {isBn ? 'শুধু পেইড সদস্যদের জন্য' : 'Paid members only'}
+                          </p>
+                        </div>
+                      </div>
+                    )
+                  ) : (
+                    <div className="w-full h-full flex flex-col items-center justify-center px-3 text-center">
+                      <ProfileAvatar
+                        gender={profile.gender}
+                        size="lg"
+                        className="group-hover:scale-105 transition-transform duration-300"
+                      />
+                      <p className="mt-2.5 text-[11px] font-semibold text-[#475569]">
+                        {isBn ? 'বায়োডাটা দেখুন' : 'View Biodata'}
+                      </p>
+                    </div>
+                  )}
 
                   {/* Top-Left Stacked Badges: যাচাইকৃত (Green) + প্রিমিয়াম (Gold) */}
                   {(profile.isVerified || profile.isFeatured) && (

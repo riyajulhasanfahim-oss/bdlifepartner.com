@@ -5,6 +5,7 @@ import {
   Flag,
   Heart,
   KeyRound,
+  Lock,
   Mail,
   MapPin,
   MessageSquare,
@@ -89,6 +90,12 @@ export function ProfileDetailModal({
 
   const isShortlisted = shortlists.some((s) => s.profileId === profile.id);
   const interestSent = sentInterests.some((i) => i.toProfileId === profile.id);
+  const isOwner = Boolean(user && profile.ownerId === user.uid);
+  const isPaidMember = Boolean(account && account.membershipPlan !== 'free');
+  const isHiddenPhoto = profile.photoPrivacy === 'protected';
+  const canShowPhoto =
+    Boolean(profile.photoUrl) &&
+    (!isHiddenPhoto || isOwner || isPaidMember || isUnlocked);
 
   const handleUnlock = async () => {
     if (!user) {
@@ -193,24 +200,80 @@ export function ProfileDetailModal({
         {/* Modal Body */}
         <div className="p-6 overflow-y-auto space-y-6">
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-            {/* Left Circular Profile Icon Column */}
+            {/* Left Photo / Circular Avatar Column */}
             <div className="space-y-4">
-              <div className="rounded-2xl bg-gradient-to-b from-[#EFF6FF] via-[#F8FAFF] to-white border border-[#DCE4F0] py-7 px-5 flex flex-col items-center justify-center text-center">
-                <ProfileAvatar gender={profile.gender} size="xl" />
-                <p className="mt-4 font-mono-tabular text-base font-extrabold text-[#163B9E]">
-                  {profile.profileCode}
-                </p>
-                <p className="mt-0.5 text-xs font-semibold text-[#475569]">
-                  {translateGender(profile.gender, lang)} · {profile.age}{' '}
-                  {lang === 'bn' ? 'বছর' : 'yrs'}
-                </p>
-                {profile.isVerified && (
-                  <span className="mt-2.5 inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#15803D] text-white text-[11px] font-bold">
-                    <ShieldCheck className="w-3.5 h-3.5" aria-hidden="true" />
-                    {lang === 'bn' ? 'যাচাইকৃত প্রোফাইল' : 'Verified Profile'}
-                  </span>
-                )}
-              </div>
+              {profile.photoUrl ? (
+                <div className="relative aspect-[3/4] rounded-2xl overflow-hidden bg-[#EEF3FA] border border-[#DCE4F0]">
+                  {canShowPhoto ? (
+                    <>
+                      <img
+                        src={profile.photoUrl}
+                        alt={`${profile.profileCode} portrait`}
+                        referrerPolicy="no-referrer"
+                        className="w-full h-full object-cover object-top"
+                      />
+                      {isHiddenPhoto && (
+                        <span className="absolute bottom-2.5 left-2.5 inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#081A4B]/85 text-[#FDE047] text-[11px] font-bold">
+                          <Lock className="w-3 h-3" aria-hidden="true" />
+                          <span>
+                            {lang === 'bn' ? 'হাইড ছবি (পেইড অ্যাক্সেস)' : 'Private Photo (Paid Access)'}
+                          </span>
+                        </span>
+                      )}
+                    </>
+                  ) : (
+                    <div className="relative w-full h-full">
+                      <img
+                        src={profile.photoUrl}
+                        alt=""
+                        aria-hidden="true"
+                        referrerPolicy="no-referrer"
+                        className="w-full h-full object-cover object-top blur-lg scale-110 opacity-65"
+                      />
+                      <div className="absolute inset-0 bg-[#081A4B]/60 flex flex-col items-center justify-center p-5 text-center">
+                        <div className="w-12 h-12 rounded-full bg-white/15 border border-[#FACC15]/75 flex items-center justify-center mb-3 text-[#FACC15]">
+                          <Lock className="w-5 h-5" aria-hidden="true" />
+                        </div>
+                        <p className="text-sm font-bold text-white">
+                          {lang === 'bn' ? 'ছবি হাইড করা আছে' : 'Photo Is Hidden'}
+                        </p>
+                        <p className="mt-1 text-xs text-blue-100 leading-relaxed">
+                          {lang === 'bn'
+                            ? 'শুধুমাত্র পেইড সদস্যরা এই ছবি দেখতে পারবেন।'
+                            : 'Only paid members can view this hidden photo.'}
+                        </p>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            onClose();
+                            onGoToMembership();
+                          }}
+                          className="mt-3 px-4 py-1.5 text-xs font-bold text-[#081A4B] bg-[#FACC15] hover:bg-[#FDE047] rounded-full cursor-pointer transition-colors"
+                        >
+                          {lang === 'bn' ? 'পেইড প্যাকেজ নিন' : 'Get Paid Plan'}
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              ) : (
+                <div className="rounded-2xl bg-gradient-to-b from-[#EFF6FF] via-[#F8FAFF] to-white border border-[#DCE4F0] py-7 px-5 flex flex-col items-center justify-center text-center">
+                  <ProfileAvatar gender={profile.gender} size="xl" />
+                  <p className="mt-4 font-mono-tabular text-base font-extrabold text-[#163B9E]">
+                    {profile.profileCode}
+                  </p>
+                  <p className="mt-0.5 text-xs font-semibold text-[#475569]">
+                    {translateGender(profile.gender, lang)} · {profile.age}{' '}
+                    {lang === 'bn' ? 'বছর' : 'yrs'}
+                  </p>
+                  {profile.isVerified && (
+                    <span className="mt-2.5 inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#15803D] text-white text-[11px] font-bold">
+                      <ShieldCheck className="w-3.5 h-3.5" aria-hidden="true" />
+                      {lang === 'bn' ? 'যাচাইকৃত প্রোফাইল' : 'Verified Profile'}
+                    </span>
+                  )}
+                </div>
+              )}
 
               {/* Action Buttons Stack */}
               <div className="space-y-2">
@@ -511,10 +574,28 @@ export function ProfileDetailModal({
                   </dl>
                 ) : (
                   <div className="space-y-3">
+                    <div className="grid grid-cols-2 gap-2 text-xs bg-white/80 border border-[#DCE4F0] rounded-lg p-3 text-[#64748B]">
+                      <div className="flex items-center gap-1.5">
+                        <Lock className="w-3.5 h-3.5 text-[#CA8A04] shrink-0" />
+                        <span>{lang === 'bn' ? 'নাম: ••••••••' : 'Name: ••••••••'}</span>
+                      </div>
+                      <div className="flex items-center gap-1.5">
+                        <Lock className="w-3.5 h-3.5 text-[#CA8A04] shrink-0" />
+                        <span>{lang === 'bn' ? 'ফোন: 01XXX-XXXXXX' : 'Phone: 01XXX-XXXXXX'}</span>
+                      </div>
+                      <div className="flex items-center gap-1.5">
+                        <Lock className="w-3.5 h-3.5 text-[#CA8A04] shrink-0" />
+                        <span>{lang === 'bn' ? 'অভিভাবক: ••••••' : 'Guardian: ••••••'}</span>
+                      </div>
+                      <div className="flex items-center gap-1.5">
+                        <Lock className="w-3.5 h-3.5 text-[#CA8A04] shrink-0" />
+                        <span>{lang === 'bn' ? 'ইমেইল: ••••@••••' : 'Email: ••••@••••'}</span>
+                      </div>
+                    </div>
                     <p className="text-xs text-[#475569] leading-relaxed">
                       {lang === 'bn'
-                        ? 'সদস্যদের নিরাপত্তার জন্য আসল নাম, অভিভাবকের ফোন নম্বর, ইমেইল ও পূর্ণ ঠিকানা গোপন রাখা হয়। পেইড মেম্বারশিপের মাধ্যমে ১ ক্রেডিট ব্যবহার করে যোগাযোগ আনলক করুন।'
-                        : 'For family privacy, real names, phone numbers, emails, and addresses are strictly hidden. Paid members can unlock verified guardian contact details using 1 contact credit.'}
+                        ? 'শুধুমাত্র পেইড সদস্যরা আসল নাম, অভিভাবকের মোবাইল নম্বর, ইমেইল ও পূর্ণ ঠিকানা দেখতে পারবেন।'
+                        : 'Only paid members can view real names, guardian phone numbers, emails, and full addresses.'}
                     </p>
                     <div className="flex flex-wrap items-center justify-between gap-3">
                       <span className="text-xs font-mono-tabular text-[#475569]">
@@ -523,8 +604,8 @@ export function ProfileDetailModal({
                             ? `আপনার অবশিষ্ট ক্রেডিট: ${account.contactCredits}`
                             : `Available credits: ${account.contactCredits}`
                           : lang === 'bn'
-                            ? 'সাইন ইন প্রয়োজন'
-                            : 'Sign in required'}
+                            ? 'পেইড সদস্যপদ প্রয়োজন'
+                            : 'Paid membership required'}
                       </span>
                       <button
                         type="button"
@@ -541,8 +622,8 @@ export function ProfileDetailModal({
                               ? 'যোগাযোগ আনলক করুন (১ ক্রেডিট)'
                               : 'Unlock Guardian Contact (1 Credit)'
                             : lang === 'bn'
-                              ? 'সদস্যপদ আপগ্রেড করে দেখুন'
-                              : 'Upgrade Membership to Unlock'}
+                              ? 'পেইড মেম্বারশিপ নিয়ে দেখুন'
+                              : 'Upgrade to Paid Plan to View'}
                       </button>
                     </div>
                   </div>

@@ -7,6 +7,7 @@ import {
   getDoc,
   getDocs,
   limit,
+  onSnapshot,
   query,
   serverTimestamp,
   setDoc,
@@ -354,13 +355,28 @@ export function MatrimonyProvider({ children }: { children: React.ReactNode }) {
     return () => clearTimeout(timer);
   }, [toast]);
 
+  const extractProfileSortTime = (p: PublicProfile): number => {
+    const raw = (p.updatedAt ?? p.createdAt) as
+      | { toMillis?: () => number; seconds?: number }
+      | number
+      | undefined;
+    if (!raw) return 0;
+    if (typeof raw === 'number') return raw;
+    if (typeof raw.toMillis === 'function') return raw.toMillis();
+    if (typeof raw.seconds === 'number') return raw.seconds * 1000;
+    return 0;
+  };
+
+  const sortProfilesNewestFirst = (items: PublicProfile[]): PublicProfile[] =>
+    [...items].sort((a, b) => extractProfileSortTime(b) - extractProfileSortTime(a));
+
   const loadDirectoryProfiles = useCallback(async () => {
     setLoadingProfiles(true);
     try {
       const q = query(
         collection(db, 'profiles'),
         where('status', '==', 'active'),
-        limit(40),
+        limit(200),
       );
       const snap = await getDocs(q);
       const items: PublicProfile[] = snap.docs.map((d) => ({
@@ -368,7 +384,7 @@ export function MatrimonyProvider({ children }: { children: React.ReactNode }) {
         id: d.id,
         isCatalog: false,
       }));
-      setFirestoreProfiles(items);
+      setFirestoreProfiles(sortProfilesNewestFirst(items));
     } catch (error) {
       // Directory browse remains functional with curated profiles if offline/unconfigured
       console.error('Failed to load Firestore profiles:', error);
@@ -378,7 +394,29 @@ export function MatrimonyProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   useEffect(() => {
-    void loadDirectoryProfiles();
+    setLoadingProfiles(true);
+    const q = query(
+      collection(db, 'profiles'),
+      where('status', '==', 'active'),
+      limit(200),
+    );
+    const unsub = onSnapshot(
+      q,
+      (snap) => {
+        const items: PublicProfile[] = snap.docs.map((d) => ({
+          ...(d.data() as Omit<PublicProfile, 'id'>),
+          id: d.id,
+          isCatalog: false,
+        }));
+        setFirestoreProfiles(sortProfilesNewestFirst(items));
+        setLoadingProfiles(false);
+      },
+      (error) => {
+        console.error('Realtime profiles listener fallback:', error);
+        void loadDirectoryProfiles();
+      },
+    );
+    return () => unsub();
   }, [loadDirectoryProfiles]);
 
   const loadUserWorkspace = useCallback(
@@ -884,7 +922,8 @@ export function MatrimonyProvider({ children }: { children: React.ReactNode }) {
             FIELD_LIMITS.aboutSummaryMax,
           ),
           partnerExpectation: '',
-          photoPrivacy: 'protected' as const,
+          photoPrivacy: 'public' as const,
+          photoUrl: '',
           isVerified: false,
           isFeatured: false,
           status: 'active' as const,
@@ -903,18 +942,57 @@ export function MatrimonyProvider({ children }: { children: React.ReactNode }) {
           updatedAt: serverTimestamp(),
         };
 
+        const localCreatedProfile: PublicProfile = {
+          id: profileId,
+          ownerId: uid,
+          profileCode,
+          gender: payload.gender,
+          managedBy: payload.managedBy,
+          age: Math.min(60, Math.max(18, Number(payload.age) || 18)),
+          height: `5'5"`,
+          religion: payload.religion,
+          sectOrCaste: '',
+          maritalStatus: 'Never Married',
+          education: publicProfilePayload.education,
+          institution: '',
+          profession: publicProfilePayload.profession,
+          professionCategory: publicProfilePayload.professionCategory,
+          homeDistrict: publicProfilePayload.homeDistrict,
+          division: publicProfilePayload.division,
+          currentCity: publicProfilePayload.currentCity,
+          currentCountry: 'Bangladesh',
+          familyType: '',
+          fatherOccupation: '',
+          motherOccupation: '',
+          siblingsSummary: '',
+          aboutSummary: publicProfilePayload.aboutSummary,
+          partnerExpectation: '',
+          photoPrivacy: 'public',
+          photoUrl: '',
+          isVerified: false,
+          isFeatured: false,
+          status: 'active',
+          isCatalog: false,
+          createdAt: Date.now(),
+          updatedAt: Date.now(),
+        };
+
         try {
           const batch = writeBatch(db);
           batch.set(doc(db, 'users', uid), userAccountPayload);
           batch.set(doc(db, 'profiles', profileId), publicProfilePayload);
           batch.set(doc(db, 'profiles', profileId, 'private', 'contact'), privateContactPayload);
           await batch.commit();
+          setFirestoreProfiles((prev) => [
+            localCreatedProfile,
+            ...prev.filter((p) => p.id !== profileId),
+          ]);
           await Promise.all([loadDirectoryProfiles(), loadUserWorkspace(cred.user)]);
           showToast(
             'success',
             lang === 'bn'
-              ? `স্বাগতম ${displayName}! আপনার অ্যাকাউন্ট ও বায়োডাটা (${profileCode}) তৈরি হয়েছে।`
-              : `Welcome ${displayName}! Your account and biodata (${profileCode}) are ready.`,
+              ? `স্বাগতম ${displayName}! আপনার অ্যাকাউন্ট ও বায়োডাটা (${profileCode}) তৈরি হয়েছে এবং হোমপেজে প্রকাশিত হয়েছে।`
+              : `Welcome ${displayName}! Your account and biodata (${profileCode}) are now live on the homepage.`,
           );
           return { ok: true };
         } catch (dbError) {
@@ -928,6 +1006,11 @@ export function MatrimonyProvider({ children }: { children: React.ReactNode }) {
             myProfileId: profileId,
             preferredLang: langRef.current,
           });
+          setMyProfile(localCreatedProfile);
+          setFirestoreProfiles((prev) => [
+            localCreatedProfile,
+            ...prev.filter((p) => p.id !== profileId),
+          ]);
           showToast('info', formatFirebaseAuthError(dbError, lang));
           return { ok: true };
         }
@@ -1056,12 +1139,53 @@ export function MatrimonyProvider({ children }: { children: React.ReactNode }) {
         }
 
         await batch.commit();
+        const optimisticProfile: PublicProfile = {
+          id: profileId,
+          ownerId: user.uid,
+          profileCode,
+          gender: publicData.gender,
+          managedBy: publicData.managedBy,
+          age: publicData.age,
+          height: publicData.height,
+          religion: publicData.religion,
+          sectOrCaste: publicData.sectOrCaste,
+          maritalStatus: publicData.maritalStatus,
+          education: publicData.education,
+          institution: publicData.institution,
+          profession: publicData.profession,
+          professionCategory: publicData.professionCategory,
+          homeDistrict: publicData.homeDistrict,
+          division: publicData.division,
+          currentCity: publicData.currentCity,
+          currentCountry: publicData.currentCountry,
+          familyType: publicData.familyType,
+          fatherOccupation: publicData.fatherOccupation,
+          motherOccupation: publicData.motherOccupation,
+          siblingsSummary: publicData.siblingsSummary,
+          aboutSummary: publicData.aboutSummary,
+          partnerExpectation: publicData.partnerExpectation,
+          photoPrivacy: publicData.photoPrivacy,
+          photoUrl: isSafePhotoUrl(payload.photoUrl) ? payload.photoUrl || '' : myProfile?.photoUrl || '',
+          isVerified: publicData.isVerified,
+          isFeatured: publicData.isFeatured,
+          status: publicData.status,
+          isCatalog: false,
+          updatedAt: Date.now(),
+        };
+        if (optimisticProfile.status === 'active') {
+          setFirestoreProfiles((prev) => [
+            optimisticProfile,
+            ...prev.filter((p) => p.id !== profileId),
+          ]);
+        } else {
+          setFirestoreProfiles((prev) => prev.filter((p) => p.id !== profileId));
+        }
         await Promise.all([loadDirectoryProfiles(), loadUserWorkspace(user)]);
         showToast(
           'success',
           lang === 'bn'
-            ? `আপনার বায়োডাটা (${profileCode}) নিরাপদে সংরক্ষিত হয়েছে।`
-            : `Your biodata (${profileCode}) has been saved securely.`,
+            ? `আপনার বায়োডাটা (${profileCode}) নিরাপদে সংরক্ষিত হয়েছে ও হোমপেজে যুক্ত হয়েছে।`
+            : `Your biodata (${profileCode}) has been saved and published to the homepage.`,
         );
       } catch (error) {
         handleFirestoreError(error, OperationType.WRITE, `profiles/${profileId}`);

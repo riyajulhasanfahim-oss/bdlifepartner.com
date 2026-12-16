@@ -23,8 +23,19 @@ export const Footer = memo(function Footer({ onNavigate, onQuickFilter }: Footer
                 ? '২০০৩ সাল থেকে বাংলাদেশ এবং বিশ্বব্যাপী প্রবাসী বাংলাদেশি পরিবারগুলোর জন্য গোপনীয়তা-সুরক্ষিত ও বিশ্বস্ত বিবাহ মাধ্যম।'
                 : 'Trusted Bangladeshi matrimony and family matchmaking platform serving Bangladesh and global diaspora families since 2003.'}
             </p>
-            <p className="text-xs text-blue-200/60">
-              Shop 411–414, 3rd Floor, Molla Tower, 464 East Rampura, Dhaka 1219 · support@bdlifepartner.com
+            <p className="text-xs text-blue-200/75 leading-relaxed">
+              {lang === 'bn' ? 'সাপোর্ট:' : 'Support:'}{' '}
+              <a
+                href="tel:+8801352950998"
+                className="font-mono-tabular font-semibold text-[#FACC15] hover:underline"
+              >
+                +8801352950998
+              </a>{' '}
+              · support@bdlifepartner.com
+              <br />
+              <span className="text-blue-200/60">
+                Shop 411–414, 3rd Floor, Molla Tower, 464 East Rampura, Dhaka 1219
+              </span>
             </p>
           </div>
 
@@ -138,15 +149,6 @@ export const Footer = memo(function Footer({ onNavigate, onQuickFilter }: Footer
                   className="hover:text-[#FACC15] transition-colors cursor-pointer"
                 >
                   {lang === 'bn' ? 'সদস্য ড্যাশবোর্ড' : 'Member Dashboard'}
-                </button>
-              </li>
-              <li>
-                <button
-                  type="button"
-                  onClick={() => onNavigate('admin')}
-                  className="hover:text-[#FACC15] transition-colors cursor-pointer"
-                >
-                  {lang === 'bn' ? 'এডমিন প্যানেল' : 'Admin Panel'}
                 </button>
               </li>
             </ul>

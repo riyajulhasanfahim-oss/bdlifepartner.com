@@ -1,11 +1,16 @@
 import React, { useEffect, useState } from 'react';
 import {
   Bookmark,
+  Camera,
   Check,
+  Eye,
+  EyeOff,
   KeyRound,
+  Lock,
   LogOut,
   MessageSquare,
   Shield,
+  Trash2,
   UserPlus,
   X,
 } from 'lucide-react';
@@ -20,6 +25,7 @@ import {
   translateDistrict,
 } from '../data/bilingual';
 import type { PublicProfile } from '../types/matrimony';
+import { compressProfilePhoto } from '../utils/imageUpload';
 import { ProfileAvatar } from './ProfileAvatar';
 
 interface MemberDashboardProps {
@@ -53,12 +59,15 @@ export function MemberDashboard({
     signIn,
     signOut,
     saveMyProfile,
+    updateMyPhotoSettings,
     respondInterest,
     toggleShortlist,
+    showToast,
   } = useMatrimony();
 
   const [tab, setTab] = useState<DashTab>('biodata');
   const [saving, setSaving] = useState(false);
+  const [photoBusy, setPhotoBusy] = useState(false);
 
   const [form, setForm] = useState<ProfileFormPayload>({
     gender: 'bride',
@@ -82,7 +91,7 @@ export function MemberDashboard({
     siblingsSummary: '',
     aboutSummary: '',
     partnerExpectation: '',
-    photoPrivacy: 'protected',
+    photoPrivacy: 'public',
     photoUrl: '',
     status: 'active',
     fullName: '',
@@ -210,6 +219,70 @@ export function MemberDashboard({
     }
   };
 
+  const handlePhotoFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    setPhotoBusy(true);
+    try {
+      const compressed = await compressProfilePhoto(file);
+      setForm((prev) => ({ ...prev, photoUrl: compressed }));
+      if (myProfile) {
+        await updateMyPhotoSettings(compressed, form.photoPrivacy);
+      } else {
+        showToast(
+          'success',
+          lang === 'bn'
+            ? 'ছবি যুক্ত হয়েছে। নিচের "বায়োডাটা প্রকাশ করুন" বাটনে চাপ দিলে সেভ হয়ে যাবে।'
+            : 'Photo attached. Click Publish Biodata below to save your profile.',
+        );
+      }
+    } catch (err) {
+      const code = err instanceof Error ? err.message : '';
+      showToast(
+        'error',
+        code === 'INVALID_TYPE'
+          ? lang === 'bn'
+            ? 'শুধুমাত্র JPG, PNG অথবা WebP ছবি আপলোড করা যাবে।'
+            : 'Only JPG, PNG, or WebP images are supported.'
+          : code === 'FILE_TOO_LARGE'
+            ? lang === 'bn'
+              ? 'ছবির সাইজ ৬ এমবি-এর কম হতে হবে।'
+              : 'Image file must be under 6 MB.'
+            : lang === 'bn'
+              ? 'ছবি প্রসেস করা যায়নি। অন্য ছবি দিয়ে চেষ্টা করুন।'
+              : 'Could not process image. Please try another photo.',
+      );
+    } finally {
+      setPhotoBusy(false);
+    }
+  };
+
+  const handleTogglePhotoHide = async () => {
+    const nextPrivacy = form.photoPrivacy === 'protected' ? 'public' : 'protected';
+    setForm((prev) => ({ ...prev, photoPrivacy: nextPrivacy }));
+    if (myProfile) {
+      setPhotoBusy(true);
+      try {
+        await updateMyPhotoSettings(form.photoUrl || '', nextPrivacy);
+      } finally {
+        setPhotoBusy(false);
+      }
+    }
+  };
+
+  const handleRemovePhoto = async () => {
+    setForm((prev) => ({ ...prev, photoUrl: '' }));
+    if (myProfile) {
+      setPhotoBusy(true);
+      try {
+        await updateMyPhotoSettings('', form.photoPrivacy);
+      } finally {
+        setPhotoBusy(false);
+      }
+    }
+  };
+
   const tabs: Array<{ id: DashTab; labelBn: string; labelEn: string }> = [
     { id: 'biodata', labelBn: 'আমার বায়োডাটা', labelEn: 'My Biodata' },
     {
@@ -232,17 +305,59 @@ export function MemberDashboard({
 
   return (
     <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
-      {/* Top Account Strip */}
-      <div className="bg-white border border-[#DCE4F0] border-t-4 border-t-[#FACC15] rounded-xl p-6 flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div className="flex items-center gap-4">
-          <ProfileAvatar gender={form.gender} size="md" />
-          <div>
+      {/* Top Account Strip with Compact Circular Photo Upload + Hide Toggle */}
+      <div className="bg-white border border-[#DCE4F0] border-t-4 border-t-[#FACC15] rounded-xl p-5 sm:p-6 flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div className="flex items-start sm:items-center gap-3.5 sm:gap-4">
+          {/* Compact Circular Profile Avatar + Corner Upload Trigger */}
+          <div className="relative shrink-0">
+            {form.photoUrl ? (
+              <div className="relative w-16 h-16 rounded-full overflow-hidden border-2 border-[#2563EB]/50 ring-4 ring-[#DBEAFE] bg-[#E8EFFB] shadow-sm">
+                <img
+                  src={form.photoUrl}
+                  alt={lang === 'bn' ? 'প্রোফাইল ছবি' : 'Profile photo'}
+                  className={`w-full h-full object-cover object-top transition-all ${
+                    form.photoPrivacy === 'protected' ? 'blur-[3px] opacity-75' : ''
+                  }`}
+                />
+                {form.photoPrivacy === 'protected' && (
+                  <span
+                    title={lang === 'bn' ? 'ছবি হাইড করা আছে' : 'Photo hidden'}
+                    className="absolute inset-0 bg-[#081A4B]/35 flex items-center justify-center"
+                  >
+                    <Lock className="w-4 h-4 text-[#FACC15]" />
+                  </span>
+                )}
+              </div>
+            ) : (
+              <ProfileAvatar gender={form.gender} size="md" />
+            )}
+
+            <label
+              title={lang === 'bn' ? 'ছবি আপলোড করুন' : 'Upload photo'}
+              className={`absolute -bottom-1 -right-1 w-6 h-6 rounded-full bg-[#1D4ED8] hover:bg-[#1E40AF] text-white border-2 border-white shadow flex items-center justify-center cursor-pointer transition-colors ${
+                photoBusy ? 'opacity-60 pointer-events-none' : ''
+              }`}
+            >
+              <Camera className="w-3 h-3" />
+              <input
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                disabled={photoBusy}
+                onChange={(e) => void handlePhotoFileChange(e)}
+                className="sr-only"
+              />
+            </label>
+          </div>
+
+          <div className="min-w-0">
             <p className="text-xs font-medium text-[#64748B]">
               {lang === 'bn' ? 'সদস্য অ্যাকাউন্ট' : 'Member Account'}
             </p>
-            <h1 className="text-2xl font-bold text-[#0F172A]">{user.displayName || user.email}</h1>
-            <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[#475569]">
-              <span>{user.email}</span>
+            <h1 className="text-xl sm:text-2xl font-bold text-[#0F172A] truncate">
+              {user.displayName || user.email}
+            </h1>
+            <div className="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-[#475569]">
+              <span className="truncate max-w-[200px] sm:max-w-none">{user.email}</span>
               <span aria-hidden="true">·</span>
               <span className="font-mono-tabular font-semibold text-[#1E3A8A]">
                 {myProfile ? myProfile.profileCode : lang === 'bn' ? 'বায়োডাটা অপ্রকাশিত' : 'No Biodata Yet'}
@@ -256,9 +371,76 @@ export function MemberDashboard({
               </span>
               <span aria-hidden="true">·</span>
               <span className="font-mono-tabular">
-                {lang === 'bn' ? 'কন্টাক্ট ক্রেডিট:' : 'Credits:'}{' '}
+                {lang === 'bn' ? 'ক্রেডিট:' : 'Credits:'}{' '}
                 <strong className="text-[#0F172A]">{account?.contactCredits ?? 0}</strong>
               </span>
+            </div>
+
+            {/* Ultra-Compact Photo Upload + Hide/Unhide Mini Controls */}
+            <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
+              <label
+                className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold text-[#1D4ED8] bg-[#EFF6FF] hover:bg-[#DBEAFE] border border-[#BFDBFE] inline-flex items-center gap-1 transition-colors cursor-pointer ${
+                  photoBusy ? 'opacity-60 pointer-events-none' : ''
+                }`}
+              >
+                <Camera className="w-3 h-3" />
+                <span>
+                  {photoBusy
+                    ? lang === 'bn'
+                      ? 'অপেক্ষা...'
+                      : 'Saving...'
+                    : form.photoUrl
+                      ? lang === 'bn'
+                        ? 'ছবি বদলান'
+                        : 'Change Photo'
+                      : lang === 'bn'
+                        ? 'ছবি দিন'
+                        : 'Add Photo'}
+                </span>
+                <input
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
+                  disabled={photoBusy}
+                  onChange={(e) => void handlePhotoFileChange(e)}
+                  className="sr-only"
+                />
+              </label>
+
+              <button
+                type="button"
+                disabled={photoBusy}
+                onClick={() => void handleTogglePhotoHide()}
+                className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold inline-flex items-center gap-1 border transition-colors cursor-pointer disabled:opacity-60 ${
+                  form.photoPrivacy === 'protected'
+                    ? 'bg-[#FEF9C3] hover:bg-[#FEF08A] text-[#854D0E] border-[#FACC15]'
+                    : 'bg-[#F8FAFC] hover:bg-[#EEF2F6] text-[#334155] border-[#CBD5E1]'
+                }`}
+              >
+                {form.photoPrivacy === 'protected' ? (
+                  <>
+                    <Eye className="w-3 h-3" />
+                    <span>{lang === 'bn' ? 'আনহাইড করুন' : 'Unhide'}</span>
+                  </>
+                ) : (
+                  <>
+                    <EyeOff className="w-3 h-3" />
+                    <span>{lang === 'bn' ? 'ছবি হাইড' : 'Hide Photo'}</span>
+                  </>
+                )}
+              </button>
+
+              {form.photoUrl && (
+                <button
+                  type="button"
+                  disabled={photoBusy}
+                  onClick={() => void handleRemovePhoto()}
+                  title={lang === 'bn' ? 'ছবি মুছুন' : 'Remove photo'}
+                  className="px-2 py-1 rounded-lg text-[11px] font-semibold text-rose-600 bg-rose-50 hover:bg-rose-100 border border-rose-200 inline-flex items-center gap-1 transition-colors cursor-pointer disabled:opacity-60"
+                >
+                  <Trash2 className="w-3 h-3" />
+                  <span>{lang === 'bn' ? 'মুছুন' : 'Remove'}</span>
+                </button>
+              )}
             </div>
           </div>
         </div>
