@@ -180,13 +180,13 @@ export const MembershipPlans = memo(function MembershipPlans({ compact = false }
           <CreditCard className="w-5 h-5 text-[#1E3A8A] shrink-0" aria-hidden="true" />
           <span>
             {lang === 'bn'
-              ? 'গ্রহণযোগ্য পেমেন্ট মাধ্যম: bKash · Nagad · ব্যাংক ট্রান্সফার · পূর্ব রামপুরা ঢাকা অফিসে নগদ · PayPal (প্রবাসীদের জন্য)'
-              : 'Accepted Payment Methods: bKash · Nagad · Bank Transfer · Cash at East Rampura Dhaka Office · PayPal (International USD)'}
+              ? 'গ্রহণযোগ্য পেমেন্ট মাধ্যম: বিকাশ (bKash) · নগদ (Nagad) · রকেট (Rocket) — এডমিন যাচাইয়ের পর প্যাকেজ অ্যাক্টিভ হয়।'
+              : 'Accepted Payment Methods: bKash · Nagad · Rocket — Packages activate after Admin verification.'}
           </span>
         </div>
         <span className="inline-flex items-center gap-1.5 font-semibold text-[#A16207] shrink-0">
           <ShieldCheck className="w-4 h-4 text-[#CA8A04]" />
-          {lang === 'bn' ? 'কোনো অটো-রিনিউয়াল নেই' : 'No Auto-Renewal Charges'}
+          {lang === 'bn' ? 'নিরাপদ এডমিন যাচাই' : 'Verified by Admin'}
         </span>
       </div>
 
@@ -205,7 +205,8 @@ export const MembershipPlans = memo(function MembershipPlans({ compact = false }
                 </h3>
                 <p className="text-xs font-mono-tabular text-[#FDE047] font-semibold">
                   {formatMoney(selectedPlan.priceBdt, selectedPlan.priceUsd, lang)} ·{' '}
-                  {selectedPlan.durationDays} {lang === 'bn' ? 'দিন' : 'Days'}
+                  {selectedPlan.durationDays} {lang === 'bn' ? 'দিন' : 'Days'} ·{' '}
+                  {selectedPlan.credits} {lang === 'bn' ? 'টি যোগাযোগ' : 'Contacts'}
                 </p>
               </div>
               <button
@@ -219,26 +220,58 @@ export const MembershipPlans = memo(function MembershipPlans({ compact = false }
             </div>
 
             <form onSubmit={handleConfirmPayment} className="p-6 space-y-4 text-sm">
+              {/* Branded Mobile Banking Selector: bKash / Nagad / Rocket ONLY */}
               <div>
-                <label className="block text-xs font-medium text-[#475569] mb-1">
-                  {lang === 'bn' ? 'পেমেন্ট মাধ্যম নির্বাচন করুন' : 'Select Payment Method'}
+                <label className="block text-xs font-semibold text-[#334155] mb-2">
+                  {lang === 'bn' ? 'পেমেন্ট মাধ্যম বেছে নিন' : 'Choose Payment Method'}
                 </label>
-                <select
-                  value={paymentMethod}
-                  onChange={(e) => setPaymentMethod(e.target.value as PaymentMethod)}
-                  className="w-full px-3 py-2.5 border border-[#C7D3E6] rounded-lg bg-white"
-                >
-                  <option value="bKash">bKash Merchant (+880 1912-131377)</option>
-                  <option value="Nagad">Nagad Merchant (+880 1912-131377)</option>
-                  <option value="Bank Transfer">Bangladesh Bank Transfer (City / BRAC Bank)</option>
-                  <option value="Dhaka Office Cash">Cash at Molla Tower, East Rampura, Dhaka</option>
-                  <option value="PayPal">PayPal / International Card (USD)</option>
-                </select>
+                <div className="grid grid-cols-3 gap-2.5">
+                  {(
+                    [
+                      {
+                        id: 'bKash' as const,
+                        labelBn: 'বিকাশ',
+                        labelEn: 'bKash',
+                        accent: 'border-[#E2136E] bg-[#FDF2F8] text-[#BE185D]',
+                      },
+                      {
+                        id: 'Nagad' as const,
+                        labelBn: 'নগদ',
+                        labelEn: 'Nagad',
+                        accent: 'border-[#F7941D] bg-[#FFF7ED] text-[#C2410C]',
+                      },
+                      {
+                        id: 'Rocket' as const,
+                        labelBn: 'রকেট',
+                        labelEn: 'Rocket',
+                        accent: 'border-[#8C3494] bg-[#FAF5FF] text-[#7E22CE]',
+                      },
+                    ] as const
+                  ).map((method) => {
+                    const active = paymentMethod === method.id;
+                    return (
+                      <button
+                        key={method.id}
+                        type="button"
+                        onClick={() => setPaymentMethod(method.id)}
+                        className={`min-h-[48px] px-3 py-2.5 rounded-xl border-2 text-sm font-bold transition-all cursor-pointer ${
+                          active
+                            ? `${method.accent} shadow-sm`
+                            : 'border-[#DCE4F0] bg-white text-[#475569] hover:border-[#93C5FD]'
+                        }`}
+                      >
+                        {lang === 'bn' ? `${method.labelBn} (${method.labelEn})` : method.labelEn}
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-[#475569] mb-1">
-                  {lang === 'bn' ? 'ট্রানজেকশন আইডি / রেফারেন্স নম্বর' : 'Transaction ID / Reference'}
+                <label className="block text-xs font-semibold text-[#334155] mb-1">
+                  {lang === 'bn'
+                    ? `${paymentMethod} ট্রানজেকশন আইডি (TrxID)`
+                    : `${paymentMethod} Transaction ID (TrxID)`}
                 </label>
                 <input
                   type="text"
@@ -247,53 +280,61 @@ export const MembershipPlans = memo(function MembershipPlans({ compact = false }
                   maxLength={80}
                   value={transactionRef}
                   onChange={(e) => setTransactionRef(e.target.value)}
-                  placeholder="e.g., BKS9482710 / PAYPAL-4410"
-                  className="w-full px-3 py-2.5 border border-[#C7D3E6] rounded-lg font-mono-tabular"
+                  placeholder={
+                    paymentMethod === 'bKash'
+                      ? 'যেমন: BKS9A82710'
+                      : paymentMethod === 'Nagad'
+                        ? 'যেমন: NGD7429105'
+                        : 'যেমন: RKT5182940'
+                  }
+                  className="w-full px-3 py-2.5 border border-[#C7D3E6] rounded-xl font-mono-tabular focus:outline-none focus:border-[#1D4ED8]"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-[#475569] mb-1">
-                  {lang === 'bn' ? 'প্রেরকের মোবাইল নম্বর বা ইমেইল' : 'Payer Mobile Number or Email'}
+                <label className="block text-xs font-semibold text-[#334155] mb-1">
+                  {lang === 'bn'
+                    ? 'যে নম্বর থেকে টাকা পাঠিয়েছেন (মোবাইল নম্বর)'
+                    : 'Sender Mobile Number'}
                 </label>
                 <input
-                  type="text"
+                  type="tel"
                   required
                   minLength={6}
                   maxLength={30}
                   value={payerPhone}
                   onChange={(e) => setPayerPhone(e.target.value)}
-                  placeholder="+880 17XX-XXXXXX"
-                  className="w-full px-3 py-2.5 border border-[#C7D3E6] rounded-lg font-mono-tabular"
+                  placeholder="01XXXXXXXXX"
+                  className="w-full px-3 py-2.5 border border-[#C7D3E6] rounded-xl font-mono-tabular focus:outline-none focus:border-[#1D4ED8]"
                 />
               </div>
 
-              <p className="text-xs text-[#475569] bg-[#F6F8FC] p-3 rounded-lg border border-[#E8EEF7]">
+              <div className="text-xs text-[#1E3A8A] bg-[#EFF6FF] p-3.5 rounded-xl border border-[#BFDBFE] leading-relaxed">
                 {lang === 'bn'
-                  ? `নিশ্চিত করার সাথে সাথে আপনার অ্যাকাউন্টে ${selectedPlan.credits}টি অভিভাবক যোগাযোগ আনলক ক্রেডিট যুক্ত হবে এবং অর্ডারটি নিরাপদে সংরক্ষিত থাকবে।`
-                  : `Upon submission, your order is recorded and ${selectedPlan.credits} guardian contact unlock credits are immediately credited to your account.`}
-              </p>
+                  ? `পেমেন্ট সাবমিট করলে আপনার অনুরোধ সরাসরি এডমিন প্যানেলে চলে যাবে। এডমিন পেমেন্ট যাচাই করে অনুমোদন (Approve) করলেই আপনার ${selectedPlan.nameBn} প্যাকেজ ও ${selectedPlan.credits}টি যোগাযোগ আনলক সুবিধা অ্যাক্টিভ হয়ে যাবে।`
+                  : `Submitting sends a verification request to our Admin Panel. Once an admin verifies and approves your ${paymentMethod} payment, your ${selectedPlan.nameEn} package and ${selectedPlan.credits} contact unlocks will activate automatically.`}
+              </div>
 
               <div className="flex justify-end gap-2 pt-2">
                 <button
                   type="button"
                   onClick={() => setSelectedPlan(null)}
-                  className="px-4 py-2 text-xs font-medium text-[#475569] cursor-pointer"
+                  className="px-4 py-2 text-xs font-semibold text-[#475569] hover:text-[#0F172A] cursor-pointer"
                 >
                   {lang === 'bn' ? 'বাতিল' : 'Cancel'}
                 </button>
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="px-5 py-2.5 text-sm font-semibold text-white bg-[#1D4ED8] hover:bg-[#1E40AF] rounded-lg transition-colors cursor-pointer"
+                  className="px-5 py-2.5 text-sm font-bold text-white bg-[#1D4ED8] hover:bg-[#1E40AF] rounded-xl transition-colors cursor-pointer"
                 >
                   {submitting
                     ? lang === 'bn'
-                      ? 'প্রক্রিয়াধীন...'
-                      : 'Processing...'
+                      ? 'পাঠানো হচ্ছে...'
+                      : 'Submitting...'
                     : lang === 'bn'
-                      ? 'পেমেন্ট নিশ্চিত ও প্ল্যান চালু করুন'
-                      : 'Confirm & Activate Plan'}
+                      ? 'পেমেন্ট অনুরোধ সাবমিট করুন'
+                      : 'Submit Payment Request'}
                 </button>
               </div>
             </form>

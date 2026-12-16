@@ -68,6 +68,7 @@ export function AdminPanel({ onExitAdmin, onGoToMemberDashboard }: AdminPanelPro
     reports,
     admins,
     loadAll,
+    initializeProjectCollections,
     toggleProfileField,
     deleteProfileRecord,
     fetchPrivateContact,
@@ -561,7 +562,66 @@ export function AdminPanel({ onExitAdmin, onGoToMemberDashboard }: AdminPanelPro
                     </span>
                   </div>
 
+                  {adminProfiles.length === 0 && (
+                    <div className="mb-4 p-4 rounded-xl bg-[#EFF6FF] border border-[#BFDBFE] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                      <div>
+                        <p className="text-sm font-bold text-[#0B1D42]">
+                          {isBn
+                            ? 'নতুন bdlifepartner ডেটাবেস কালেকশন সেটআপ'
+                            : 'Initialize bdlifepartner Firestore Collections'}
+                        </p>
+                        <p className="text-xs text-[#475569] mt-0.5">
+                          {isBn
+                            ? 'এক ক্লিকে profiles, private contacts এবং admins কালেকশন তৈরি করুন।'
+                            : 'Create starter profiles, private contacts, and admins collections in one click.'}
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        disabled={busyId === 'init_db'}
+                        onClick={() => void initializeProjectCollections()}
+                        className="min-h-[42px] px-4 py-2 text-xs font-bold text-white bg-[#1D4ED8] hover:bg-[#1E40AF] rounded-xl whitespace-nowrap cursor-pointer disabled:opacity-60"
+                      >
+                        {busyId === 'init_db'
+                          ? isBn
+                            ? 'সেটআপ হচ্ছে...'
+                            : 'Initializing...'
+                          : isBn
+                            ? 'কালেকশন সেটআপ করুন'
+                            : 'Setup Collections'}
+                      </button>
+                    </div>
+                  )}
+
                   <div className="divide-y divide-[#E8EEF7]">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setOrderFilter('pending_verification');
+                        selectTab('orders');
+                      }}
+                      className="w-full min-h-[56px] py-3 flex items-center justify-between gap-3 text-left hover:bg-[#F6F8FC] px-2 rounded-xl transition-colors cursor-pointer"
+                    >
+                      <div className="flex items-center gap-3">
+                        <div className="w-10 h-10 rounded-xl bg-amber-100 text-amber-800 flex items-center justify-center shrink-0">
+                          <CreditCard className="w-5 h-5" />
+                        </div>
+                        <div>
+                          <p className="text-sm font-semibold text-[#0F172A]">
+                            {isBn ? 'অপেক্ষমাণ পেমেন্ট অনুমোদন (বিকাশ/নগদ/রকেট)' : 'Pending Payment Approvals'}
+                          </p>
+                          <p className="text-xs text-[#64748B]">
+                            {isBn
+                              ? 'TrxID যাচাই করে প্যাকেজ ও কন্টাক্ট ক্রেডিট অ্যাক্টিভ করুন'
+                              : 'Verify TrxID and approve packages'}
+                          </p>
+                        </div>
+                      </div>
+                      <span className="font-mono-tabular text-base font-bold text-amber-700">
+                        {orders.filter((o) => o.status === 'pending_verification').length}
+                      </span>
+                    </button>
+
                     <button
                       type="button"
                       onClick={() => {
@@ -1191,8 +1251,8 @@ export function AdminPanel({ onExitAdmin, onGoToMemberDashboard }: AdminPanelPro
                     onChange={(e) => setOrderQuery(e.target.value)}
                     placeholder={
                       isBn
-                        ? 'TrxID, ফোন নম্বর বা পেমেন্ট মাধ্যম খুঁজুন...'
-                        : 'Search TrxID, phone, payment method...'
+                        ? 'TrxID, ফোন নম্বর বা বিকাশ/নগদ/রকেট খুঁজুন...'
+                        : 'Search TrxID, phone, bKash/Nagad/Rocket...'
                     }
                     className="w-full min-h-[44px] pl-10 pr-3 py-2 text-sm border border-[#C7D3E6] rounded-xl focus:outline-none focus:border-[#1D4ED8]"
                   />
@@ -1201,8 +1261,8 @@ export function AdminPanel({ onExitAdmin, onGoToMemberDashboard }: AdminPanelPro
                   {(
                     [
                       ['all', isBn ? 'সব' : 'All'],
-                      ['active', isBn ? 'সক্রিয়' : 'Active'],
                       ['pending_verification', isBn ? 'যাচাই বাকি' : 'Pending'],
+                      ['active', isBn ? 'অনুমোদিত' : 'Approved'],
                       ['cancelled', isBn ? 'বাতিল' : 'Cancelled'],
                     ] as const
                   ).map(([id, label]) => (
@@ -1222,53 +1282,132 @@ export function AdminPanel({ onExitAdmin, onGoToMemberDashboard }: AdminPanelPro
 
               {filteredOrders.length === 0 ? (
                 <div className="bg-white border border-[#DCE4F0] rounded-2xl p-10 text-center text-sm text-[#64748B]">
-                  {isBn ? 'কোনো পেমেন্ট অর্ডার পাওয়া যায়নি।' : 'No payment orders found.'}
+                  {isBn ? 'কোনো পেমেন্ট অনুরোধ পাওয়া যায়নি।' : 'No payment requests found.'}
                 </div>
               ) : (
                 <div className="space-y-3">
-                  {filteredOrders.map((ord) => (
-                    <div
-                      key={ord.id}
-                      className="bg-white border border-[#DCE4F0] rounded-2xl p-4 sm:p-5 flex flex-col md:flex-row md:items-center justify-between gap-4"
-                    >
-                      <div className="space-y-1">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <span className="font-bold text-[#0F172A]">{ord.planName}</span>
-                          <span className="font-mono-tabular font-bold text-[#1E3A8A]">
-                            ৳{ord.amountBdt.toLocaleString('en-US')}
-                          </span>
-                          <span className="text-xs text-[#64748B]">· {ord.paymentMethod}</span>
-                        </div>
-                        <p className="text-xs font-mono-tabular text-[#475569]">
-                          TrxID: <strong className="text-[#0F172A]">{ord.transactionRef}</strong> ·{' '}
-                          <a href={`tel:${ord.payerPhone}`} className="text-[#1D4ED8] hover:underline">
-                            {ord.payerPhone}
-                          </a>
-                        </p>
-                      </div>
+                  {filteredOrders.map((ord) => {
+                    const buyer = users.find((u) => u.uid === ord.userId);
+                    const isPending = ord.status === 'pending_verification';
+                    const methodStyle =
+                      ord.paymentMethod === 'bKash'
+                        ? 'bg-[#FDF2F8] text-[#BE185D] border-[#FBCFE8]'
+                        : ord.paymentMethod === 'Nagad'
+                          ? 'bg-[#FFF7ED] text-[#C2410C] border-[#FED7AA]'
+                          : ord.paymentMethod === 'Rocket'
+                            ? 'bg-[#FAF5FF] text-[#7E22CE] border-[#E9D5FF]'
+                            : 'bg-[#F1F5F9] text-[#334155] border-[#CBD5E1]';
 
-                      <div className="flex items-center gap-2 shrink-0">
-                        <select
-                          aria-label="Update order status"
-                          disabled={busyId === ord.id}
-                          value={ord.status}
-                          onChange={(e) =>
-                            void updateOrderStatus(
-                              ord.id,
-                              e.target.value as MembershipOrder['status'],
-                            )
-                          }
-                          className="min-h-[44px] px-3 py-2 text-xs font-semibold border border-[#C7D3E6] rounded-xl bg-[#F6F8FC] text-[#0F172A]"
-                        >
-                          <option value="active">{isBn ? 'সক্রিয় (অনুমোদিত)' : 'Active (Approved)'}</option>
-                          <option value="pending_verification">
-                            {isBn ? 'যাচাই বাকি' : 'Pending Verification'}
-                          </option>
-                          <option value="cancelled">{isBn ? 'বাতিল' : 'Cancelled'}</option>
-                        </select>
+                    return (
+                      <div
+                        key={ord.id}
+                        className={`bg-white border rounded-2xl p-4 sm:p-5 flex flex-col md:flex-row md:items-center justify-between gap-4 ${
+                          isPending
+                            ? 'border-amber-300 ring-1 ring-amber-200/80 bg-amber-50/20'
+                            : 'border-[#DCE4F0]'
+                        }`}
+                      >
+                        <div className="space-y-1.5">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="font-bold text-[#0F172A]">{ord.planName}</span>
+                            <span className="font-mono-tabular font-extrabold text-[#1E3A8A]">
+                              ৳{ord.amountBdt.toLocaleString('en-US')}
+                            </span>
+                            <span
+                              className={`text-[11px] font-bold px-2.5 py-0.5 rounded-full border ${methodStyle}`}
+                            >
+                              {ord.paymentMethod}
+                            </span>
+                            <span
+                              className={`text-[11px] font-bold px-2.5 py-0.5 rounded-full ${
+                                ord.status === 'active'
+                                  ? 'bg-emerald-50 text-emerald-700'
+                                  : isPending
+                                    ? 'bg-amber-100 text-amber-800'
+                                    : 'bg-rose-50 text-rose-700'
+                              }`}
+                            >
+                              {ord.status === 'active'
+                                ? isBn
+                                  ? 'অনুমোদিত (সক্রিয়)'
+                                  : 'Approved'
+                                : isPending
+                                  ? isBn
+                                    ? 'যাচাই বাকি'
+                                    : 'Pending Approval'
+                                  : isBn
+                                    ? 'বাতিল'
+                                    : 'Cancelled'}
+                            </span>
+                          </div>
+                          {buyer && (
+                            <p className="text-xs text-[#334155]">
+                              {isBn ? 'সদস্য:' : 'Member:'}{' '}
+                              <strong className="text-[#0F172A]">{buyer.displayName}</strong>{' '}
+                              <span className="text-[#64748B]">({buyer.email})</span>
+                            </p>
+                          )}
+                          <p className="text-xs font-mono-tabular text-[#475569]">
+                            TrxID: <strong className="text-[#0F172A]">{ord.transactionRef}</strong> ·{' '}
+                            <a href={`tel:${ord.payerPhone}`} className="text-[#1D4ED8] hover:underline font-semibold">
+                              {ord.payerPhone}
+                            </a>
+                          </p>
+                        </div>
+
+                        <div className="flex flex-wrap items-center gap-2 shrink-0">
+                          {isPending ? (
+                            <>
+                              <button
+                                type="button"
+                                disabled={busyId === ord.id}
+                                onClick={() => void updateOrderStatus(ord.id, 'active')}
+                                className="min-h-[44px] px-4 py-2 text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-700 rounded-xl inline-flex items-center gap-1.5 shadow-sm transition-colors cursor-pointer disabled:opacity-60"
+                              >
+                                <CheckCircle2 className="w-4 h-4" />
+                                <span>
+                                  {busyId === ord.id
+                                    ? isBn
+                                      ? 'চালু হচ্ছে...'
+                                      : 'Approving...'
+                                    : isBn
+                                      ? 'অনুমোদন ও অ্যাক্টিভ করুন'
+                                      : 'Approve & Activate'}
+                                </span>
+                              </button>
+                              <button
+                                type="button"
+                                disabled={busyId === ord.id}
+                                onClick={() => void updateOrderStatus(ord.id, 'cancelled')}
+                                className="min-h-[44px] px-3.5 py-2 text-xs font-bold text-rose-700 bg-rose-50 hover:bg-rose-100 border border-rose-200 rounded-xl transition-colors cursor-pointer disabled:opacity-60"
+                              >
+                                {isBn ? 'বাতিল' : 'Reject'}
+                              </button>
+                            </>
+                          ) : (
+                            <select
+                              aria-label="Update order status"
+                              disabled={busyId === ord.id}
+                              value={ord.status}
+                              onChange={(e) =>
+                                void updateOrderStatus(
+                                  ord.id,
+                                  e.target.value as MembershipOrder['status'],
+                                )
+                              }
+                              className="min-h-[44px] px-3 py-2 text-xs font-semibold border border-[#C7D3E6] rounded-xl bg-[#F6F8FC] text-[#0F172A]"
+                            >
+                              <option value="active">{isBn ? 'সক্রিয় (অনুমোদিত)' : 'Active (Approved)'}</option>
+                              <option value="pending_verification">
+                                {isBn ? 'যাচাই বাকি' : 'Pending Verification'}
+                              </option>
+                              <option value="cancelled">{isBn ? 'বাতিল' : 'Cancelled'}</option>
+                            </select>
+                          )}
+                        </div>
                       </div>
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
               )}
             </div>

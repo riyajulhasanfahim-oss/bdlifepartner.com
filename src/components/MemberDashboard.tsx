@@ -1041,8 +1041,28 @@ export function MemberDashboard({
                       </p>
                     </div>
                     <div className="text-right font-mono-tabular text-xs">
-                      <p className="font-semibold text-[#1E3A8A]">৳{ord.amountBdt}</p>
-                      <p className="text-emerald-700 capitalize">{ord.status}</p>
+                      <p className="font-semibold text-[#1E3A8A]">৳{ord.amountBdt.toLocaleString('en-US')}</p>
+                      <p
+                        className={`font-sans font-semibold mt-0.5 ${
+                          ord.status === 'active'
+                            ? 'text-emerald-700'
+                            : ord.status === 'pending_verification'
+                              ? 'text-amber-700'
+                              : 'text-rose-600'
+                        }`}
+                      >
+                        {ord.status === 'active'
+                          ? lang === 'bn'
+                            ? 'অনুমোদিত (সক্রিয়)'
+                            : 'Approved (Active)'
+                          : ord.status === 'pending_verification'
+                            ? lang === 'bn'
+                              ? 'এডমিন অনুমোদনের অপেক্ষায়'
+                              : 'Pending Admin Approval'
+                            : lang === 'bn'
+                              ? 'বাতিল'
+                              : 'Cancelled'}
+                      </p>
                     </div>
                   </div>
                 ))}

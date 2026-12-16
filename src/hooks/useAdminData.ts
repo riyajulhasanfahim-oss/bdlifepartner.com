@@ -10,8 +10,11 @@ import {
   serverTimestamp,
   setDoc,
   updateDoc,
+  writeBatch,
 } from 'firebase/firestore';
 import { db, handleFirestoreError, OperationType } from '../lib/firebase';
+import { MEMBERSHIP_PLANS } from '../data/bilingual';
+import { SAMPLE_PRIVATE_CONTACTS, SAMPLE_PROFILES } from '../data/sampleProfiles';
 import { useMatrimony } from '../context/MatrimonyContext';
 import {
   sanitizeText,
@@ -207,23 +210,76 @@ export function useAdminData() {
   const updateOrderStatus = useCallback(
     async (orderId: string, status: MembershipOrder['status']) => {
       if (!isAdmin) return;
+      const targetOrder = orders.find((o) => o.id === orderId);
       setBusyId(orderId);
       try {
-        await updateDoc(doc(db, 'membershipOrders', orderId), { status });
-        setOrders((prev) =>
-          prev.map((o) => (o.id === orderId ? { ...o, status } : o)),
-        );
-        showToast(
-          'success',
-          lang === 'bn' ? 'অর্ডারের অবস্থা আপডেট হয়েছে।' : 'Order status updated.',
-        );
+        if (
+          status === 'active' &&
+          targetOrder &&
+          targetOrder.status !== 'active'
+        ) {
+          const plan = MEMBERSHIP_PLANS.find((p) => p.id === targetOrder.planId);
+          const creditsToAdd = plan?.credits ?? 50;
+          const userSnap = await getDoc(doc(db, 'users', targetOrder.userId));
+          const currentCredits = userSnap.exists()
+            ? Number((userSnap.data() as UserAccount).contactCredits || 0)
+            : 0;
+          const nextCredits = Math.min(1000, currentCredits + creditsToAdd);
+
+          const batch = writeBatch(db);
+          batch.update(doc(db, 'membershipOrders', orderId), { status: 'active' });
+          if (userSnap.exists()) {
+            batch.update(doc(db, 'users', targetOrder.userId), {
+              membershipPlan: targetOrder.planId,
+              contactCredits: nextCredits,
+              updatedAt: serverTimestamp(),
+            });
+          }
+          await batch.commit();
+
+          setOrders((prev) =>
+            prev.map((o) => (o.id === orderId ? { ...o, status: 'active' } : o)),
+          );
+          setUsers((prev) =>
+            prev.map((u) =>
+              u.uid === targetOrder.userId
+                ? {
+                    ...u,
+                    membershipPlan: targetOrder.planId,
+                    contactCredits: nextCredits,
+                  }
+                : u,
+            ),
+          );
+          showToast(
+            'success',
+            lang === 'bn'
+              ? `পেমেন্ট অনুমোদিত! সদস্যের ${targetOrder.planName} প্যাকেজ ও ${nextCredits}টি যোগাযোগ অ্যাক্টিভ হয়েছে।`
+              : `Payment approved! Member's ${targetOrder.planName} plan and ${nextCredits} contact credits are now active.`,
+          );
+        } else {
+          await updateDoc(doc(db, 'membershipOrders', orderId), { status });
+          setOrders((prev) =>
+            prev.map((o) => (o.id === orderId ? { ...o, status } : o)),
+          );
+          showToast(
+            'success',
+            lang === 'bn'
+              ? status === 'cancelled'
+                ? 'পেমেন্ট অনুরোধ বাতিল করা হয়েছে।'
+                : 'অর্ডারের অবস্থা আপডেট হয়েছে।'
+              : status === 'cancelled'
+                ? 'Payment request rejected/cancelled.'
+                : 'Order status updated.',
+          );
+        }
       } catch (error) {
         handleFirestoreError(error, OperationType.UPDATE, `membershipOrders/${orderId}`);
       } finally {
         setBusyId(null);
       }
     },
-    [isAdmin, lang, showToast],
+    [isAdmin, orders, lang, showToast],
   );
 
   const updateAssistedStatus = useCallback(
@@ -352,6 +408,53 @@ export function useAdminData() {
     [user, isAdmin, lang, showToast],
   );
 
+  const initializeProjectCollections = useCallback(async () => {
+    if (!user || !isAdmin) return;
+    setBusyId('init_db');
+    try {
+      const batch = writeBatch(db);
+      // 1. Register current admin in `admins` collection
+      batch.set(doc(db, 'admins', user.uid), {
+        uid: user.uid,
+        email: sanitizeText(user.email || 'frofficialbd1@gmail.com', 120),
+        displayName: sanitizeText(user.displayName || 'Super Admin', 100),
+        addedBy: user.uid,
+        createdAt: serverTimestamp(),
+      });
+
+      // 2. Seed starter biodatas (6 profiles + isolated private contacts)
+      const starterProfiles = SAMPLE_PROFILES.slice(0, 6);
+      for (const sample of starterProfiles) {
+        const { id, isCatalog: _isCatalog, ...profileFields } = sample;
+        batch.set(doc(db, 'profiles', id), {
+          ...profileFields,
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+        const contact = SAMPLE_PRIVATE_CONTACTS[id];
+        if (contact) {
+          batch.set(doc(db, 'profiles', id, 'private', 'contact'), {
+            ...contact,
+            updatedAt: serverTimestamp(),
+          });
+        }
+      }
+
+      await batch.commit();
+      await Promise.all([loadAll(), refreshDirectory()]);
+      showToast(
+        'success',
+        lang === 'bn'
+          ? 'bdlifepartner ফায়ারবেস ডেটাবেসে কালেকশন ও প্রাথমিক বায়োডাটা সফলভাবে সেটআপ হয়েছে!'
+          : 'Starter collections & biodatas initialized in bdlifepartner Firestore!',
+      );
+    } catch (error) {
+      handleFirestoreError(error, OperationType.WRITE, 'bdlifepartner_init');
+    } finally {
+      setBusyId(null);
+    }
+  }, [user, isAdmin, loadAll, refreshDirectory, lang, showToast]);
+
   return {
     loading,
     busyId,
@@ -362,6 +465,7 @@ export function useAdminData() {
     reports,
     admins,
     loadAll,
+    initializeProjectCollections,
     toggleProfileField,
     deleteProfileRecord,
     fetchPrivateContact,

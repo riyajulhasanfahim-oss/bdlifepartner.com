@@ -10,10 +10,20 @@ import {
   updateProfile,
 } from 'firebase/auth';
 import { doc, getDocFromServer, getFirestore } from 'firebase/firestore';
-import firebaseConfig from '../../firebase-applet-config.json';
+
+const firebaseConfig = {
+  apiKey: 'AIzaSyCskzeD31Phi-QOMKFQxmJiEYd_Tb4v_gA',
+  authDomain: 'bdlifepartner.firebaseapp.com',
+  databaseURL: 'https://bdlifepartner-default-rtdb.firebaseio.com',
+  projectId: 'bdlifepartner',
+  storageBucket: 'bdlifepartner.firebasestorage.app',
+  messagingSenderId: '535964402945',
+  appId: '1:535964402945:web:bde470fa1389b40024c700',
+  measurementId: 'G-ND6VGVV7YX',
+};
 
 const app = initializeApp(firebaseConfig);
-export const db = getFirestore(app, firebaseConfig.firestoreDatabaseId);
+export const db = getFirestore(app);
 export const auth = getAuth(app);
 export const googleProvider = new GoogleAuthProvider();
 googleProvider.setCustomParameters({ prompt: 'select_account' });

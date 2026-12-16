@@ -25,7 +25,7 @@ export type MembershipPlanId =
   | 'assisted_gold'
   | 'assisted_platinum';
 
-export type PaymentMethod = 'bKash' | 'Nagad' | 'Bank Transfer' | 'Dhaka Office Cash' | 'PayPal';
+export type PaymentMethod = 'bKash' | 'Nagad' | 'Rocket';
 
 export interface PublicProfile {
   id: string;

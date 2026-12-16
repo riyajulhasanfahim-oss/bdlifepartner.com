@@ -250,10 +250,10 @@ export const FAQ_ITEMS: FaqItem[] = [
     aEn: 'For busy professionals or families preferring traditional matchmaking, a dedicated relationship manager from our Dhaka office shortlists compatible matches, conducts initial outreach, and coordinates family introductions.',
   },
   {
-    qBn: 'বিকাশ, নগদ বা বিদেশ থেকে পেমেন্ট করার উপায় কী?',
-    aBn: 'বাংলাদেশের ভেতর থেকে বিকাশ (bKash), নগদ (Nagad), ব্যাংক ট্রান্সফার অথবা পূর্ব রামপুরা (মোল্লা টাওয়ার) অফিসে সরাসরি নগদ অর্থ পরিশোধ করা যায়। প্রবাসী বাংলাদেশিরা PayPal বা আন্তর্জাতিক কার্ডের মাধ্যমে সহজেই পেমেন্ট করতে পারেন।',
-    qEn: 'How can we pay from Bangladesh or abroad?',
-    aEn: 'Local families can pay via bKash, Nagad, Bank Transfer, or cash at our East Rampura (Molla Tower), Dhaka office. Diaspora families in the USA, UK, Canada, Australia, and the Middle East can pay in USD via PayPal.',
+    qBn: 'বিকাশ, নগদ বা রকেটে পেমেন্ট করার পর প্যাকেজ কীভাবে চালু হয়?',
+    aBn: 'প্যাকেজ নির্বাচন করে বিকাশ (bKash), নগদ (Nagad) অথবা রকেট (Rocket)-এর মাধ্যমে টাকা পাঠিয়ে ট্রানজেকশন আইডি (TrxID) ও আপনার নম্বর সাবমিট করুন। আপনার অনুরোধটি সরাসরি আমাদের এডমিন প্যানেলে যাবে এবং এডমিন পেমেন্ট যাচাই করে অনুমোদন (Approve) করার সাথে সাথেই আপনার প্যাকেজ ও কন্টাক্ট ক্রেডিট চালু হয়ে যাবে।',
+    qEn: 'How does my package activate after paying via bKash, Nagad, or Rocket?',
+    aEn: 'Select your preferred package, pay via bKash, Nagad, or Rocket, and submit your Transaction ID (TrxID) and sender phone number. Your request goes directly to our Admin Panel, and as soon as an admin verifies and approves it, your package and contact credits activate immediately.',
   },
   {
     qBn: 'ফ্রি বায়োডাটা মেকার ব্যবহার করতে কি অ্যাকাউন্ট খুলতে হবে?',

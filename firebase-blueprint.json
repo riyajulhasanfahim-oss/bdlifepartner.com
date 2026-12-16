@@ -154,7 +154,7 @@
     },
     "MembershipOrder": {
       "title": "MembershipOrder",
-      "description": "Membership payment and upgrade request (bKash, Nagad, Bank Transfer, Dhaka Office, PayPal).",
+      "description": "Membership payment and upgrade request (bKash, Nagad, Rocket) requiring Admin approval.",
       "type": "object",
       "properties": {
         "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
@@ -165,7 +165,7 @@
         "planName": { "type": "string", "minLength": 2, "maxLength": 80 },
         "amountBdt": { "type": "number" },
         "amountUsd": { "type": "number" },
-        "paymentMethod": { "type": "string", "enum": ["bKash", "Nagad", "Bank Transfer", "Dhaka Office Cash", "PayPal"] },
+        "paymentMethod": { "type": "string", "enum": ["bKash", "Nagad", "Rocket"] },
         "transactionRef": { "type": "string", "minLength": 3, "maxLength": 80 },
         "payerPhone": { "type": "string", "minLength": 6, "maxLength": 30 },
         "status": { "type": "string", "enum": ["active", "pending_verification", "cancelled"] },

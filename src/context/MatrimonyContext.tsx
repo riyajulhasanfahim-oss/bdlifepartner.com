@@ -1054,31 +1054,22 @@ export function MatrimonyProvider({ children }: { children: React.ReactNode }) {
       if (!plan) return;
 
       const orderId = makeRandomId('ord');
-      const nextCredits = Math.min(1000, account.contactCredits + plan.credits);
+      const cleanRef = sanitizeText(params.transactionRef, 80);
+      const cleanPhone = sanitizeText(params.payerPhone, 30);
       try {
-        const batch = writeBatch(db);
-        batch.set(doc(db, 'membershipOrders', orderId), {
+        await setDoc(doc(db, 'membershipOrders', orderId), {
           userId: user.uid,
           planId: plan.id,
           planName: plan.nameEn,
           amountBdt: plan.priceBdt,
           amountUsd: plan.priceUsd,
           paymentMethod: params.paymentMethod,
-          transactionRef: sanitizeText(params.transactionRef, 80),
-          payerPhone: sanitizeText(params.payerPhone, 30),
-          status: 'active',
+          transactionRef: cleanRef,
+          payerPhone: cleanPhone,
+          status: 'pending_verification',
           createdAt: serverTimestamp(),
         });
-        batch.update(doc(db, 'users', user.uid), {
-          membershipPlan: plan.id,
-          contactCredits: nextCredits,
-          updatedAt: serverTimestamp(),
-        });
-        await batch.commit();
 
-        setAccount((prev) =>
-          prev ? { ...prev, membershipPlan: plan.id, contactCredits: nextCredits } : prev,
-        );
         setOrders((prev) => [
           {
             id: orderId,
@@ -1088,20 +1079,20 @@ export function MatrimonyProvider({ children }: { children: React.ReactNode }) {
             amountBdt: plan.priceBdt,
             amountUsd: plan.priceUsd,
             paymentMethod: params.paymentMethod,
-            transactionRef: sanitizeText(params.transactionRef, 80),
-            payerPhone: sanitizeText(params.payerPhone, 30),
-            status: 'active',
+            transactionRef: cleanRef,
+            payerPhone: cleanPhone,
+            status: 'pending_verification',
           },
           ...prev,
         ]);
         showToast(
           'success',
           lang === 'bn'
-            ? `${plan.nameBn} চালু হয়েছে! এখন ${nextCredits}টি প্রোফাইলের যোগাযোগ আনলক করতে পারবেন।`
-            : `${plan.nameEn} activated! You now have ${nextCredits} contact unlock credits.`,
+            ? `${plan.nameBn} প্যাকেজের পেমেন্ট অনুরোধ এডমিন প্যানেলে পাঠানো হয়েছে। এডমিন যাচাই করে অনুমোদন করলেই আপনার প্যাকেজ ও ${plan.credits}টি যোগাযোগ চালু হয়ে যাবে।`
+            : `Payment request for ${plan.nameEn} sent to Admin Panel. Your package and ${plan.credits} contact unlocks will activate once approved by an admin.`,
         );
       } catch (error) {
-        handleFirestoreError(error, OperationType.WRITE, `membershipOrders/${orderId}`);
+        handleFirestoreError(error, OperationType.CREATE, `membershipOrders/${orderId}`);
       }
     },
     [user, account, lang, showToast],
@@ -1195,8 +1186,16 @@ export function MatrimonyProvider({ children }: { children: React.ReactNode }) {
   );
 
   const profiles = useMemo(() => {
-    const merged = [...firestoreProfiles, ...SAMPLE_PROFILES];
-    return Array.from(new Map(merged.map((p) => [p.id, p])).values());
+    const map = new Map<string, PublicProfile>();
+    for (const p of firestoreProfiles) {
+      map.set(p.id, p);
+    }
+    for (const p of SAMPLE_PROFILES) {
+      if (!map.has(p.id)) {
+        map.set(p.id, p);
+      }
+    }
+    return Array.from(map.values());
   }, [firestoreProfiles]);
 
   const value = useMemo<MatrimonyContextValue>(
