@@ -28,7 +28,7 @@ import {
   Users,
   X,
 } from 'lucide-react';
-import { useMatrimony } from '../context/MatrimonyContext';
+import { isDesignatedAdminEmail, useMatrimony } from '../context/MatrimonyContext';
 import { useAdminData } from '../hooks/useAdminData';
 import { MEMBERSHIP_PLANS, translateGender, translateReligion } from '../data/bilingual';
 import type {
@@ -377,7 +377,7 @@ export function AdminPanel({ onExitAdmin, onGoToMemberDashboard }: AdminPanelPro
 
   // --- Access Control Gate 2: Strictly Requires Verified Two-Step Admin Session ---
   if (!isAdmin) {
-    if (!user) {
+    if (!user || isDesignatedAdminEmail(user.email)) {
       return (
         <div className="min-h-screen bg-[#0B1D42] flex items-center justify-center p-4">
           <div className="bg-white border border-[#DCE4F0] border-t-4 border-t-[#FACC15] rounded-2xl p-8 sm:p-10 max-w-md w-full text-center shadow-2xl">

@@ -9,7 +9,11 @@ import { MembershipPlans } from './components/MembershipPlans';
 import { OfflineIndicator, PWAInstallBar } from './components/PWAInstallBar';
 import { ProfileDirectory } from './components/ProfileDirectory';
 import { TrustAndHelp } from './components/TrustAndHelp';
-import { MatrimonyProvider, useMatrimony } from './context/MatrimonyContext';
+import {
+  isDesignatedAdminEmail,
+  MatrimonyProvider,
+  useMatrimony,
+} from './context/MatrimonyContext';
 import type { PublicProfile, SearchFilters } from './types/matrimony';
 import { parseNaturalLanguageQuery } from './utils/naturalSearch';
 
@@ -89,6 +93,16 @@ function BorbodhuAppShell() {
       navigateTo('auth');
     });
   }, [registerAuthNavigator, navigateTo]);
+
+  useEffect(() => {
+    if (activeView !== 'dashboard') return;
+    if (isAdmin) {
+      navigateTo('admin');
+    } else if (user && isDesignatedAdminEmail(user.email)) {
+      setAuthPageMode('login');
+      navigateTo('auth');
+    }
+  }, [activeView, isAdmin, user, navigateTo]);
 
   const filteredProfiles = useMemo(() => {
     const parsedNatural = parseNaturalLanguageQuery(deferredFilters.naturalQuery);
@@ -326,7 +340,7 @@ function BorbodhuAppShell() {
           onClick={() => {
             if (isAdmin) {
               navigateTo('admin');
-            } else if (user) {
+            } else if (user && !isDesignatedAdminEmail(user.email)) {
               navigateTo('dashboard');
             } else {
               void signIn('login');
@@ -344,7 +358,7 @@ function BorbodhuAppShell() {
               ? lang === 'bn'
                 ? 'এডমিন'
                 : 'Admin'
-              : user
+              : user && !isDesignatedAdminEmail(user.email)
                 ? lang === 'bn'
                   ? 'ড্যাশবোর্ড'
                   : 'Account'

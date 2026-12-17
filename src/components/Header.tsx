@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Menu, X } from 'lucide-react';
-import { useMatrimony } from '../context/MatrimonyContext';
+import { isDesignatedAdminEmail, useMatrimony } from '../context/MatrimonyContext';
 
 export type AppView =
   | 'home'
@@ -29,11 +29,13 @@ export function Header({ activeView, onNavigate }: HeaderProps) {
     { id: 'help', labelBn: 'সহায়তা', labelEn: 'Help & FAQ' },
   ];
 
+  const hasMemberAccount = Boolean(user && !isDesignatedAdminEmail(user.email));
+
   const handlePrimaryAction = () => {
     setMobileOpen(false);
     if (isAdmin) {
       onNavigate('admin');
-    } else if (user) {
+    } else if (hasMemberAccount) {
       onNavigate('dashboard');
     } else {
       void signIn('login');
@@ -90,7 +92,7 @@ export function Header({ activeView, onNavigate }: HeaderProps) {
               ? lang === 'bn'
                 ? 'এডমিন প্যানেল'
                 : 'Admin Panel'
-              : user
+              : hasMemberAccount
                 ? lang === 'bn'
                   ? 'আমার ড্যাশবোর্ড'
                   : 'My Dashboard'

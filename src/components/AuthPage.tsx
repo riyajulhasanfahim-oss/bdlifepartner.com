@@ -8,7 +8,11 @@ import {
   KeyRound,
   ShieldCheck,
 } from 'lucide-react';
-import { useMatrimony, type RegisterAccountPayload } from '../context/MatrimonyContext';
+import {
+  isDesignatedAdminEmail,
+  useMatrimony,
+  type RegisterAccountPayload,
+} from '../context/MatrimonyContext';
 import {
   AGE_OPTIONS,
   BANGLADESH_DISTRICTS,
@@ -88,6 +92,7 @@ export function AuthPage({
   const [adminPendingEmail, setAdminPendingEmail] = useState('');
   const [adminPendingPassword, setAdminPendingPassword] = useState('');
   const [securityCode, setSecurityCode] = useState('');
+  const [showSecurityCode, setShowSecurityCode] = useState(false);
 
   const [regForm, setRegForm] = useState<RegisterAccountPayload>({
     fullName: '',
@@ -132,8 +137,10 @@ export function AuthPage({
     }
   }, []);
 
+  const hasMemberSession = Boolean(user && !isDesignatedAdminEmail(user.email));
+
   // If already logged in (and not currently completing 2-step Admin verification), show quick continue card
-  if ((user || isAdmin) && mode !== 'admin-code' && mode !== 'admin-setup') {
+  if ((isAdmin || hasMemberSession) && mode !== 'admin-code' && mode !== 'admin-setup') {
     return (
       <section className="max-w-md mx-auto px-4 py-12 sm:py-16">
         <div className="bg-white rounded-3xl border border-[#D6E2FF] shadow-xl p-6 sm:p-8 text-center space-y-4">
@@ -187,9 +194,11 @@ export function AuthPage({
     setErrorMsg(null);
     setBusy(true);
     try {
+      const reservedAdmin = isDesignatedAdminEmail(identifier);
+
       // Step 1: Check if this is the designated Admin email on the server
       const adminStep1 = await submitAdminLoginStep1(identifier, password);
-      if (adminStep1.isAdminCandidate) {
+      if (adminStep1.isAdminCandidate || reservedAdmin) {
         if (adminStep1.needsSetup) {
           setAdminPendingEmail(identifier.trim().toLowerCase());
           setAdminPendingPassword(password);
@@ -205,7 +214,7 @@ export function AuthPage({
           setMode('admin-code');
           return;
         }
-        // Admin email entered with wrong password — block without falling through
+        // Admin email entered with wrong password or server unreachable — NEVER fall through to User Panel
         setErrorMsg(
           adminStep1.error ||
             (isBn
@@ -998,17 +1007,27 @@ export function AuthPage({
                 >
                   {isBn ? 'সিকিউরিটি কোড *' : 'Security Code *'}
                 </label>
-                <input
-                  id="admin-security-code"
-                  type="password"
-                  required
-                  autoFocus
-                  autoComplete="one-time-code"
-                  value={securityCode}
-                  onChange={(e) => setSecurityCode(e.target.value)}
-                  placeholder={isBn ? 'সিকিউরিটি কোড লিখুন' : 'Enter security code'}
-                  className="w-full min-h-[50px] px-4 py-2.5 rounded-xl border-2 border-[#1D4ED8]/40 bg-[#F8FAFF] text-base font-mono-tabular tracking-widest text-[#081A4B] focus:outline-none focus:border-[#1D4ED8] focus:bg-white"
-                />
+                <div className="relative">
+                  <input
+                    id="admin-security-code"
+                    type={showSecurityCode ? 'text' : 'password'}
+                    required
+                    autoFocus
+                    autoComplete="one-time-code"
+                    value={securityCode}
+                    onChange={(e) => setSecurityCode(e.target.value)}
+                    placeholder={isBn ? 'সিকিউরিটি কোড লিখুন' : 'Enter security code'}
+                    className="w-full min-h-[50px] pl-4 pr-11 py-2.5 rounded-xl border-2 border-[#1D4ED8]/40 bg-[#F8FAFF] text-base font-mono-tabular tracking-widest text-[#081A4B] focus:outline-none focus:border-[#1D4ED8] focus:bg-white"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowSecurityCode((prev) => !prev)}
+                    aria-label={showSecurityCode ? 'Hide security code' : 'Show security code'}
+                    className="absolute right-2 top-1/2 -translate-y-1/2 w-9 h-9 flex items-center justify-center text-[#64748B] hover:text-[#081A4B] cursor-pointer"
+                  >
+                    {showSecurityCode ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                  </button>
+                </div>
               </div>
 
               <button
@@ -1082,18 +1101,28 @@ export function AuthPage({
                 >
                   {isBn ? 'সিকিউরিটি কোড *' : 'Security Code *'}
                 </label>
-                <input
-                  id="admin-setup-code"
-                  type="password"
-                  required
-                  minLength={6}
-                  autoFocus
-                  autoComplete="one-time-code"
-                  value={securityCode}
-                  onChange={(e) => setSecurityCode(e.target.value)}
-                  placeholder={isBn ? 'সিকিউরিটি কোড লিখুন' : 'Enter security code'}
-                  className="w-full min-h-[50px] px-4 py-2.5 rounded-xl border-2 border-[#1D4ED8]/40 bg-[#F8FAFF] text-base font-mono-tabular tracking-widest text-[#081A4B] focus:outline-none focus:border-[#1D4ED8] focus:bg-white"
-                />
+                <div className="relative">
+                  <input
+                    id="admin-setup-code"
+                    type={showSecurityCode ? 'text' : 'password'}
+                    required
+                    minLength={6}
+                    autoFocus
+                    autoComplete="one-time-code"
+                    value={securityCode}
+                    onChange={(e) => setSecurityCode(e.target.value)}
+                    placeholder={isBn ? 'সিকিউরিটি কোড লিখুন' : 'Enter security code'}
+                    className="w-full min-h-[50px] pl-4 pr-11 py-2.5 rounded-xl border-2 border-[#1D4ED8]/40 bg-[#F8FAFF] text-base font-mono-tabular tracking-widest text-[#081A4B] focus:outline-none focus:border-[#1D4ED8] focus:bg-white"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowSecurityCode((prev) => !prev)}
+                    aria-label={showSecurityCode ? 'Hide security code' : 'Show security code'}
+                    className="absolute right-2 top-1/2 -translate-y-1/2 w-9 h-9 flex items-center justify-center text-[#64748B] hover:text-[#081A4B] cursor-pointer"
+                  >
+                    {showSecurityCode ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                  </button>
+                </div>
               </div>
 
               <button

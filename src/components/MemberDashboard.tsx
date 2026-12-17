@@ -14,7 +14,11 @@ import {
   UserPlus,
   X,
 } from 'lucide-react';
-import { useMatrimony, type ProfileFormPayload } from '../context/MatrimonyContext';
+import {
+  isDesignatedAdminEmail,
+  useMatrimony,
+  type ProfileFormPayload,
+} from '../context/MatrimonyContext';
 import {
   AGE_MAX,
   AGE_MIN,
@@ -171,7 +175,36 @@ export function MemberDashboard({
     }
   }, [myProfile, myPrivateContact, user]);
 
-  if (!user) {
+  if (isAdmin) {
+    return (
+      <section className="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 py-20 text-center">
+        <div className="bg-white border border-[#DCE4F0] border-t-4 border-t-[#FACC15] rounded-xl p-10">
+          <div className="w-12 h-12 rounded-full bg-[#EFF6FF] text-[#1D4ED8] flex items-center justify-center mx-auto mb-4">
+            <Shield className="w-6 h-6" />
+          </div>
+          <h1 className="text-2xl font-bold text-[#0F172A]">
+            {lang === 'bn' ? 'এডমিন সেশন সক্রিয় আছে' : 'Admin Session Active'}
+          </h1>
+          <p className="mt-2 text-sm text-[#475569] max-w-md mx-auto">
+            {lang === 'bn'
+              ? 'আপনি এডমিন অ্যাকাউন্টে লগইন আছেন। এডমিন প্যানেলে যেতে নিচের বাটনে ক্লিক করুন।'
+              : 'You are signed in as Admin. Click below to open the Admin Panel.'}
+          </p>
+          {onOpenAdmin && (
+            <button
+              type="button"
+              onClick={onOpenAdmin}
+              className="mt-6 px-6 py-3 text-sm font-bold text-[#081A4B] bg-gradient-to-r from-[#FDE047] to-[#F59E0B] hover:from-[#FEF08A] hover:to-[#FBBF24] rounded-full transition-colors cursor-pointer"
+            >
+              {lang === 'bn' ? 'এডমিন প্যানেলে যান' : 'Open Admin Panel'}
+            </button>
+          )}
+        </div>
+      </section>
+    );
+  }
+
+  if (!user || isDesignatedAdminEmail(user.email)) {
     return (
       <section className="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 py-20 text-center">
         <div className="bg-white border border-[#DCE4F0] border-t-4 border-t-[#FACC15] rounded-xl p-10">

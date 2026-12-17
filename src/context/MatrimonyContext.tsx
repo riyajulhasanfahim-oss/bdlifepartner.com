@@ -273,15 +273,25 @@ function formatFirebaseAuthError(error: unknown, lang: Language): string {
     : msg || 'Authentication failed. Please try again.';
 }
 
+export const DESIGNATED_ADMIN_EMAIL = 'ceodnsenterprise@gmail.com';
+const ADMIN_TOKEN_STORAGE_KEY = 'bdlp_admin_token';
+
+export function isDesignatedAdminEmail(email?: string | null): boolean {
+  return (email || '').trim().toLowerCase() === DESIGNATED_ADMIN_EMAIL;
+}
+
 export function MatrimonyProvider({ children }: { children: React.ReactNode }) {
   const [lang, setLangState] = useState<Language>('bn');
   const langRef = useRef<Language>('bn');
   langRef.current = lang;
   const authNavigatorRef = useRef<((mode: 'login' | 'register') => void) | null>(null);
   const [user, setUser] = useState<User | null>(null);
-  const [authReady, setAuthReady] = useState(false);
-  // Verified two-step Admin session held strictly in React memory (never persisted to Web Storage)
+  const [firebaseAuthReady, setFirebaseAuthReady] = useState(false);
+  const [adminCheckDone, setAdminCheckDone] = useState(false);
+  const authReady = firebaseAuthReady && adminCheckDone;
+  // Verified two-step Admin session (token verified via /api/admin/session)
   const [adminSession, setAdminSession] = useState<{ token: string; email: string } | null>(null);
+  const adminSessionRef = useRef<{ token: string; email: string } | null>(null);
   const isAdmin = Boolean(adminSession);
   const adminEmail = adminSession?.email ?? null;
   const [account, setAccount] = useState<UserAccount | null>(null);
@@ -421,6 +431,10 @@ export function MatrimonyProvider({ children }: { children: React.ReactNode }) {
 
   const loadUserWorkspace = useCallback(
     async (firebaseUser: User) => {
+      // Never auto-provision a free member workspace for the designated admin email
+      if (isDesignatedAdminEmail(firebaseUser.email)) {
+        return;
+      }
       const uid = firebaseUser.uid;
       try {
         // 1. Ensure private user account document exists
@@ -546,10 +560,71 @@ export function MatrimonyProvider({ children }: { children: React.ReactNode }) {
     [],
   );
 
+  // Restore & verify existing server-signed admin session token in the current tab
+  useEffect(() => {
+    let active = true;
+    const savedToken = (() => {
+      try {
+        return sessionStorage.getItem(ADMIN_TOKEN_STORAGE_KEY) || '';
+      } catch {
+        return '';
+      }
+    })();
+
+    if (!savedToken) {
+      setAdminCheckDone(true);
+      return;
+    }
+
+    void fetch('/api/admin/session', {
+      headers: { Authorization: `Bearer ${savedToken}` },
+    })
+      .then((res) => (res.ok ? res.json() : Promise.reject(new Error('invalid'))))
+      .then((data: { ok?: boolean; email?: string }) => {
+        if (!active) return;
+        if (data?.ok && data.email) {
+          const verified = { token: savedToken, email: data.email };
+          adminSessionRef.current = verified;
+          setAdminSession(verified);
+        } else {
+          try {
+            sessionStorage.removeItem(ADMIN_TOKEN_STORAGE_KEY);
+          } catch {
+            // Ignore storage errors
+          }
+        }
+      })
+      .catch(() => {
+        if (!active) return;
+        try {
+          sessionStorage.removeItem(ADMIN_TOKEN_STORAGE_KEY);
+        } catch {
+          // Ignore storage errors
+        }
+      })
+      .finally(() => {
+        if (active) setAdminCheckDone(true);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, []);
+
   useEffect(() => {
     void resolveGoogleRedirectResult()
-      .then((res) => {
+      .then(async (res) => {
         if (res?.user) {
+          if (isDesignatedAdminEmail(res.user.email)) {
+            await signOutUser().catch(() => {});
+            showToast(
+              'error',
+              langRef.current === 'bn'
+                ? 'এডমিন প্যানেলে প্রবেশ করতে ইমেইল, পাসওয়ার্ড ও সিকিউরিটি কোড ব্যবহার করুন।'
+                : 'Please sign in using Email, Password, and Admin Security Code.',
+            );
+            return;
+          }
           showToast(
             'success',
             langRef.current === 'bn'
@@ -565,8 +640,24 @@ export function MatrimonyProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     const unsub = onAuthStateChanged(auth, (firebaseUser) => {
+      if (
+        firebaseUser &&
+        isDesignatedAdminEmail(firebaseUser.email) &&
+        adminCheckDone &&
+        !adminSessionRef.current
+      ) {
+        // Never allow the designated admin email to sit in a plain User Panel Firebase session
+        void signOutUser().catch(() => {});
+        setUser(null);
+        setAccount(null);
+        setMyProfile(null);
+        setMyPrivateContact(null);
+        setFirebaseAuthReady(true);
+        return;
+      }
+
       setUser(firebaseUser);
-      setAuthReady(true);
+      setFirebaseAuthReady(true);
       if (firebaseUser) {
         void loadUserWorkspace(firebaseUser);
       } else {
@@ -583,7 +674,7 @@ export function MatrimonyProvider({ children }: { children: React.ReactNode }) {
       }
     });
     return unsub;
-  }, [loadUserWorkspace]);
+  }, [loadUserWorkspace, adminCheckDone]);
 
   const setLang = useCallback(
     (nextLang: Language) => {
@@ -612,15 +703,20 @@ export function MatrimonyProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const clearAdminSession = useCallback(async () => {
-    setAdminSession((prev) => {
-      if (prev?.token) {
-        void fetch('/api/admin/logout', {
-          method: 'POST',
-          headers: { Authorization: `Bearer ${prev.token}` },
-        }).catch(() => {});
-      }
-      return null;
-    });
+    try {
+      sessionStorage.removeItem(ADMIN_TOKEN_STORAGE_KEY);
+    } catch {
+      // Ignore storage errors
+    }
+    const prevToken = adminSessionRef.current?.token;
+    adminSessionRef.current = null;
+    setAdminSession(null);
+    if (prevToken) {
+      void fetch('/api/admin/logout', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${prevToken}` },
+      }).catch(() => {});
+    }
   }, []);
 
   // Invoked ONLY by the explicit "Continue with Google" button inside AuthPage
@@ -630,6 +726,17 @@ export function MatrimonyProvider({ children }: { children: React.ReactNode }) {
       if (!cred) {
         // Redirect flow initiated on mobile standalone browser
         return { ok: false };
+      }
+      if (isDesignatedAdminEmail(cred.user.email)) {
+        await signOutUser().catch(() => {});
+        await clearAdminSession();
+        return {
+          ok: false,
+          error:
+            lang === 'bn'
+              ? 'এডমিন ইমেইল দিয়ে সরাসরি ইউজার প্যানেলে Google লগইন করা যাবে না। এডমিন প্যানেলের জন্য ইমেইল, পাসওয়ার্ড ও সিকিউরিটি কোড দিয়ে সাইন ইন করুন।'
+              : 'Admin account cannot sign in directly to User Panel via Google. Please use Email, Password & Security Code.',
+        };
       }
       await clearAdminSession();
       showToast(
@@ -660,6 +767,16 @@ export function MatrimonyProvider({ children }: { children: React.ReactNode }) {
               : 'Please enter a valid email address (e.g., name@gmail.com).',
         };
       }
+      // Strictly prevent the designated admin email from ever signing into the regular User Panel
+      if (isDesignatedAdminEmail(authEmail)) {
+        return {
+          ok: false,
+          error:
+            lang === 'bn'
+              ? 'এডমিন অ্যাকাউন্ট দিয়ে সাধারণ ইউজার প্যানেলে লগইন অনুমোদিত নয়। অনুগ্রহ করে সঠিক এডমিন পাসওয়ার্ড ও সিকিউরিটি কোড ব্যবহার করুন।'
+              : 'Admin account cannot log into the Member Panel. Please verify with your Admin Password and Security Code.',
+        };
+      }
       try {
         await signInWithEmailPassword(authEmail, password);
         await clearAdminSession();
@@ -677,14 +794,20 @@ export function MatrimonyProvider({ children }: { children: React.ReactNode }) {
 
   const submitAdminLoginStep1 = useCallback(
     async (email: string, password: string): Promise<AdminStep1Result> => {
+      const normalized = email.trim().toLowerCase();
+      const reservedAdmin = isDesignatedAdminEmail(normalized);
       try {
         const res = await fetch('/api/admin/login-step1', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ email: email.trim().toLowerCase(), password }),
+          body: JSON.stringify({ email: normalized, password }),
         });
-        const data = (await res.json().catch(() => ({}))) as Partial<AdminStep1Result>;
-        if (!data.isAdminCandidate) {
+        const contentType = res.headers.get('content-type') || '';
+        const data = contentType.includes('application/json')
+          ? ((await res.json().catch(() => ({}))) as Partial<AdminStep1Result>)
+          : ({} as Partial<AdminStep1Result>);
+
+        if (!data.isAdminCandidate && !reservedAdmin) {
           return { ok: false, isAdminCandidate: false };
         }
         if (res.status === 429) {
@@ -708,6 +831,16 @@ export function MatrimonyProvider({ children }: { children: React.ReactNode }) {
             challengeToken: data.challengeToken,
           };
         }
+        if (!contentType.includes('application/json') && reservedAdmin) {
+          return {
+            ok: false,
+            isAdminCandidate: true,
+            error:
+              lang === 'bn'
+                ? 'এডমিন যাচাই সার্ভারের সাথে সংযোগ পাওয়া যায়নি। পেজ রিফ্রেশ করে আবার চেষ্টা করুন।'
+                : 'Could not reach the admin authentication server. Please refresh and try again.',
+          };
+        }
         return {
           ok: false,
           isAdminCandidate: true,
@@ -717,6 +850,16 @@ export function MatrimonyProvider({ children }: { children: React.ReactNode }) {
               : 'Invalid admin password. Please try again.',
         };
       } catch {
+        if (reservedAdmin) {
+          return {
+            ok: false,
+            isAdminCandidate: true,
+            error:
+              lang === 'bn'
+                ? 'সার্ভারের সাথে সংযোগ স্থাপন করা যায়নি। ইন্টারনেট যাচাই করে আবার চেষ্টা করুন।'
+                : 'Could not reach the authentication server. Please check your connection and try again.',
+          };
+        }
         return { ok: false, isAdminCandidate: false };
       }
     },
@@ -764,7 +907,14 @@ export function MatrimonyProvider({ children }: { children: React.ReactNode }) {
           };
         }
 
-        setAdminSession({ token: data.adminToken, email: data.email });
+        const verified = { token: data.adminToken, email: data.email };
+        adminSessionRef.current = verified;
+        try {
+          sessionStorage.setItem(ADMIN_TOKEN_STORAGE_KEY, data.adminToken);
+        } catch {
+          // Ignore storage errors
+        }
+        setAdminSession(verified);
 
         if (passwordForFirebaseSync) {
           void signInWithEmailPassword(data.email, passwordForFirebaseSync).catch(() => {
@@ -824,7 +974,14 @@ export function MatrimonyProvider({ children }: { children: React.ReactNode }) {
           };
         }
 
-        setAdminSession({ token: data.adminToken, email: data.email });
+        const verified = { token: data.adminToken, email: data.email };
+        adminSessionRef.current = verified;
+        try {
+          sessionStorage.setItem(ADMIN_TOKEN_STORAGE_KEY, data.adminToken);
+        } catch {
+          // Ignore storage errors
+        }
+        setAdminSession(verified);
 
         void signInWithEmailPassword(data.email, password).catch(() => {
           // Non-fatal
