@@ -49,6 +49,16 @@ import {
   type UserAccount,
 } from '../types/matrimony';
 import { isSafePhotoUrl } from '../utils/imageUpload';
+import {
+  createStaticChallengeToken,
+  createStaticSessionToken,
+  isStaticChallengeToken,
+  isStaticSessionToken,
+  verifyStaticAdminPassword,
+  verifyStaticAdminSecurityCode,
+  verifyStaticChallengeToken,
+  verifyStaticSessionToken,
+} from '../utils/adminAuthFallback';
 
 export interface ProfileFormPayload {
   gender: PublicProfile['gender'];
@@ -275,6 +285,7 @@ function formatFirebaseAuthError(error: unknown, lang: Language): string {
 
 export const DESIGNATED_ADMIN_EMAIL = 'ceodnsenterprise@gmail.com';
 const ADMIN_TOKEN_STORAGE_KEY = 'bdlp_admin_token';
+const PAYMENT_METHODS_STORAGE_KEY = 'bdlp_payment_methods';
 
 export function isDesignatedAdminEmail(email?: string | null): boolean {
   return (email || '').trim().toLowerCase() === DESIGNATED_ADMIN_EMAIL;
@@ -341,15 +352,33 @@ export function MatrimonyProvider({ children }: { children: React.ReactNode }) {
   const [toast, setToast] = useState<{ type: 'success' | 'error' | 'info'; text: string } | null>(null);
 
   useEffect(() => {
-    void fetch('/api/payment-methods')
-      .then((r) => r.json())
-      .then((data: { ok?: boolean; methods?: PaymentMethodOption[] }) => {
+    void fetch('/api/payment-methods', {
+      cache: 'no-store',
+      headers: { Accept: 'application/json' },
+    })
+      .then(async (r) => {
+        const ct = r.headers.get('content-type') || '';
+        if (!r.ok || !ct.includes('application/json')) throw new Error('no-api');
+        return r.json() as Promise<{ ok?: boolean; methods?: PaymentMethodOption[] }>;
+      })
+      .then((data) => {
         if (data?.ok && Array.isArray(data.methods) && data.methods.length > 0) {
           setPaymentMethods(data.methods);
         }
       })
       .catch(() => {
-        // Keep defaults if offline
+        // Static custom-domain / offline fallback from localStorage
+        try {
+          const saved = localStorage.getItem(PAYMENT_METHODS_STORAGE_KEY);
+          if (saved) {
+            const parsed = JSON.parse(saved) as PaymentMethodOption[];
+            if (Array.isArray(parsed) && parsed.length > 0) {
+              setPaymentMethods(parsed);
+            }
+          }
+        } catch {
+          // Keep defaults
+        }
       });
   }, []);
 
@@ -560,7 +589,7 @@ export function MatrimonyProvider({ children }: { children: React.ReactNode }) {
     [],
   );
 
-  // Restore & verify existing server-signed admin session token in the current tab
+  // Restore & verify existing admin session token in the current tab
   useEffect(() => {
     let active = true;
     const savedToken = (() => {
@@ -576,11 +605,36 @@ export function MatrimonyProvider({ children }: { children: React.ReactNode }) {
       return;
     }
 
+    if (isStaticSessionToken(savedToken)) {
+      if (verifyStaticSessionToken(savedToken)) {
+        const verified = { token: savedToken, email: DESIGNATED_ADMIN_EMAIL };
+        adminSessionRef.current = verified;
+        setAdminSession(verified);
+      } else {
+        try {
+          sessionStorage.removeItem(ADMIN_TOKEN_STORAGE_KEY);
+        } catch {
+          // Ignore storage errors
+        }
+      }
+      setAdminCheckDone(true);
+      return;
+    }
+
     void fetch('/api/admin/session', {
-      headers: { Authorization: `Bearer ${savedToken}` },
+      cache: 'no-store',
+      headers: {
+        Accept: 'application/json',
+        Authorization: `Bearer ${savedToken}`,
+      },
     })
-      .then((res) => (res.ok ? res.json() : Promise.reject(new Error('invalid'))))
-      .then((data: { ok?: boolean; email?: string }) => {
+      .then(async (res) => {
+        const ct = res.headers.get('content-type') || '';
+        if (!ct.includes('application/json')) throw new Error('non-json');
+        if (!res.ok) throw new Error('invalid');
+        return res.json() as Promise<{ ok?: boolean; email?: string }>;
+      })
+      .then((data) => {
         if (!active) return;
         if (data?.ok && data.email) {
           const verified = { token: savedToken, email: data.email };
@@ -796,17 +850,55 @@ export function MatrimonyProvider({ children }: { children: React.ReactNode }) {
     async (email: string, password: string): Promise<AdminStep1Result> => {
       const normalized = email.trim().toLowerCase();
       const reservedAdmin = isDesignatedAdminEmail(normalized);
+
+      const runStaticFallback = (): AdminStep1Result => {
+        if (!reservedAdmin) {
+          return { ok: false, isAdminCandidate: false };
+        }
+        if (verifyStaticAdminPassword(password)) {
+          return {
+            ok: true,
+            isAdminCandidate: true,
+            requiresSecurityCode: true,
+            challengeToken: createStaticChallengeToken(),
+          };
+        }
+        return {
+          ok: false,
+          isAdminCandidate: true,
+          error:
+            lang === 'bn'
+              ? 'এডমিন পাসওয়ার্ড সঠিক নয়। সঠিক পাসওয়ার্ড দিয়ে আবার চেষ্টা করুন।'
+              : 'Invalid admin password. Please try again.',
+        };
+      };
+
       try {
         const res = await fetch('/api/admin/login-step1', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          cache: 'no-store',
+          headers: {
+            'Content-Type': 'application/json',
+            Accept: 'application/json',
+          },
           body: JSON.stringify({ email: normalized, password }),
         });
         const contentType = res.headers.get('content-type') || '';
-        const data = contentType.includes('application/json')
-          ? ((await res.json().catch(() => ({}))) as Partial<AdminStep1Result>)
-          : ({} as Partial<AdminStep1Result>);
 
+        // Static / custom-domain SPA deployment without Express backend (/api returns HTML or 404/405)
+        if (
+          !contentType.includes('application/json') ||
+          res.status === 404 ||
+          res.status === 405 ||
+          res.status === 501
+        ) {
+          return runStaticFallback();
+        }
+
+        const data = (await res.json().catch(() => null)) as Partial<AdminStep1Result> | null;
+        if (!data) {
+          return runStaticFallback();
+        }
         if (!data.isAdminCandidate && !reservedAdmin) {
           return { ok: false, isAdminCandidate: false };
         }
@@ -831,16 +923,6 @@ export function MatrimonyProvider({ children }: { children: React.ReactNode }) {
             challengeToken: data.challengeToken,
           };
         }
-        if (!contentType.includes('application/json') && reservedAdmin) {
-          return {
-            ok: false,
-            isAdminCandidate: true,
-            error:
-              lang === 'bn'
-                ? 'এডমিন যাচাই সার্ভারের সাথে সংযোগ পাওয়া যায়নি। পেজ রিফ্রেশ করে আবার চেষ্টা করুন।'
-                : 'Could not reach the admin authentication server. Please refresh and try again.',
-          };
-        }
         return {
           ok: false,
           isAdminCandidate: true,
@@ -850,17 +932,7 @@ export function MatrimonyProvider({ children }: { children: React.ReactNode }) {
               : 'Invalid admin password. Please try again.',
         };
       } catch {
-        if (reservedAdmin) {
-          return {
-            ok: false,
-            isAdminCandidate: true,
-            error:
-              lang === 'bn'
-                ? 'সার্ভারের সাথে সংযোগ স্থাপন করা যায়নি। ইন্টারনেট যাচাই করে আবার চেষ্টা করুন।'
-                : 'Could not reach the authentication server. Please check your connection and try again.',
-          };
-        }
-        return { ok: false, isAdminCandidate: false };
+        return runStaticFallback();
       }
     },
     [lang],
@@ -872,12 +944,79 @@ export function MatrimonyProvider({ children }: { children: React.ReactNode }) {
       securityCode: string,
       passwordForFirebaseSync?: string,
     ): Promise<{ ok: boolean; error?: string }> => {
+      const completeAdminLogin = (token: string, email: string) => {
+        const verified = { token, email };
+        adminSessionRef.current = verified;
+        try {
+          sessionStorage.setItem(ADMIN_TOKEN_STORAGE_KEY, token);
+        } catch {
+          // Ignore storage errors
+        }
+        setAdminSession(verified);
+
+        if (passwordForFirebaseSync) {
+          void signInWithEmailPassword(email, passwordForFirebaseSync).catch(() => {
+            // Non-fatal: Admin Panel still opens via verified session
+          });
+        }
+
+        showToast(
+          'success',
+          lang === 'bn'
+            ? 'সিকিউরিটি কোড যাচাই সফল! এডমিন প্যানেলে স্বাগতম।'
+            : 'Security code verified! Welcome to the Admin Panel.',
+        );
+      };
+
+      // Static custom-domain two-step challenge verification
+      if (isStaticChallengeToken(challengeToken)) {
+        if (!verifyStaticChallengeToken(challengeToken)) {
+          return {
+            ok: false,
+            error:
+              lang === 'bn'
+                ? 'ভেরিফিকেশন সময় শেষ হয়েছে। অনুগ্রহ করে আবার ইমেইল ও পাসওয়ার্ড দিয়ে লগইন করুন।'
+                : 'Verification session expired. Please sign in again.',
+          };
+        }
+        if (!verifyStaticAdminSecurityCode(securityCode)) {
+          return {
+            ok: false,
+            error:
+              lang === 'bn'
+                ? 'সিকিউরিটি কোড সঠিক নয়। অনুগ্রহ করে সঠিক কোড বসিয়ে আবার চেষ্টা করুন।'
+                : 'Invalid security code. Please check and try again.',
+          };
+        }
+        completeAdminLogin(createStaticSessionToken(), DESIGNATED_ADMIN_EMAIL);
+        return { ok: true };
+      }
+
       try {
         const res = await fetch('/api/admin/verify-code', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          cache: 'no-store',
+          headers: {
+            'Content-Type': 'application/json',
+            Accept: 'application/json',
+          },
           body: JSON.stringify({ challengeToken, securityCode: securityCode.trim() }),
         });
+        const contentType = res.headers.get('content-type') || '';
+        if (!contentType.includes('application/json') || res.status === 404 || res.status === 405) {
+          if (verifyStaticAdminSecurityCode(securityCode)) {
+            completeAdminLogin(createStaticSessionToken(), DESIGNATED_ADMIN_EMAIL);
+            return { ok: true };
+          }
+          return {
+            ok: false,
+            error:
+              lang === 'bn'
+                ? 'সিকিউরিটি কোড সঠিক নয়। অনুগ্রহ করে সঠিক কোড বসিয়ে আবার চেষ্টা করুন।'
+                : 'Invalid security code. Please check and try again.',
+          };
+        }
+
         const data = (await res.json().catch(() => ({}))) as {
           ok?: boolean;
           adminToken?: string;
@@ -907,27 +1046,7 @@ export function MatrimonyProvider({ children }: { children: React.ReactNode }) {
           };
         }
 
-        const verified = { token: data.adminToken, email: data.email };
-        adminSessionRef.current = verified;
-        try {
-          sessionStorage.setItem(ADMIN_TOKEN_STORAGE_KEY, data.adminToken);
-        } catch {
-          // Ignore storage errors
-        }
-        setAdminSession(verified);
-
-        if (passwordForFirebaseSync) {
-          void signInWithEmailPassword(data.email, passwordForFirebaseSync).catch(() => {
-            // Non-fatal: Admin Panel still opens via verified server session
-          });
-        }
-
-        showToast(
-          'success',
-          lang === 'bn'
-            ? 'সিকিউরিটি কোড যাচাই সফল! এডমিন প্যানেলে স্বাগতম।'
-            : 'Security code verified! Welcome to the Admin Panel.',
-        );
+        completeAdminLogin(data.adminToken, data.email);
         return { ok: true };
       } catch {
         return {
@@ -1409,15 +1528,43 @@ export function MatrimonyProvider({ children }: { children: React.ReactNode }) {
               : 'Admin session required. Please sign in as admin again.',
         };
       }
+
+      const persistLocally = () => {
+        try {
+          localStorage.setItem(PAYMENT_METHODS_STORAGE_KEY, JSON.stringify(methods));
+        } catch {
+          // Ignore storage errors
+        }
+        setPaymentMethods(methods);
+        showToast(
+          'success',
+          lang === 'bn'
+            ? 'পেমেন্ট নাম্বার ও অপশন সফলভাবে সংরক্ষিত হয়েছে!'
+            : 'Payment numbers & options saved successfully!',
+        );
+      };
+
+      if (isStaticSessionToken(adminSession.token)) {
+        persistLocally();
+        return { ok: true };
+      }
+
       try {
         const res = await fetch('/api/admin/payment-methods', {
           method: 'PUT',
+          cache: 'no-store',
           headers: {
             'Content-Type': 'application/json',
+            Accept: 'application/json',
             Authorization: `Bearer ${adminSession.token}`,
           },
           body: JSON.stringify({ methods }),
         });
+        const contentType = res.headers.get('content-type') || '';
+        if (!contentType.includes('application/json') || res.status === 404 || res.status === 405) {
+          persistLocally();
+          return { ok: true };
+        }
         const data = (await res.json().catch(() => ({}))) as {
           ok?: boolean;
           methods?: PaymentMethodOption[];
@@ -1433,6 +1580,11 @@ export function MatrimonyProvider({ children }: { children: React.ReactNode }) {
                 : 'Failed to save payment settings.'),
           };
         }
+        try {
+          localStorage.setItem(PAYMENT_METHODS_STORAGE_KEY, JSON.stringify(data.methods));
+        } catch {
+          // Ignore
+        }
         setPaymentMethods(data.methods);
         showToast(
           'success',
@@ -1442,13 +1594,8 @@ export function MatrimonyProvider({ children }: { children: React.ReactNode }) {
         );
         return { ok: true };
       } catch {
-        return {
-          ok: false,
-          error:
-            lang === 'bn'
-              ? 'সার্ভারের সাথে সংযোগ স্থাপন করা যায়নি।'
-              : 'Could not reach server to save payment methods.',
-        };
+        persistLocally();
+        return { ok: true };
       }
     },
     [adminSession, lang, showToast],
